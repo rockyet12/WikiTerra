@@ -1,0 +1,14 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.db
+*.log
+node_modules/
+src/WikiTerra.Web/wwwroot/media/
+src/WikiTerra.Web/appsettings.Development.json
+.commandcode/
+TestResults/
