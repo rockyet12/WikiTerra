@@ -1,0 +1,114 @@
+@using WikiTerra.Core.Abstractions
+
+@if (Summary is not null)
+{
+    <section class="rewards" aria-labelledby="rewards-title">
+        <div class="section-head rewards__head">
+            <div>
+                <p class="eyebrow">recompensas</p>
+                <h2 id="rewards-title">Insignias de progreso</h2>
+            </div>
+            <p class="rewards__count">
+                <span class="mono">@UnlockedCount</span> / @TotalCount desbloqueadas
+            </p>
+        </div>
+
+        <div class="rewards__rank @(Summary.Title is null ? "rewards__rank--empty" : null)">
+            <div class="rewards__rank-medal">
+                <Icon Name="@TopIcon" Size="28" />
+            </div>
+            <div class="rewards__rank-text">
+                <p class="eyebrow">tu rango</p>
+                <h3>@(Summary.Title ?? "Sin rango todavía")</h3>
+                <p>@RankHint</p>
+            </div>
+            <div class="rewards__rank-count">
+                <span class="mono">@UnlockedCount</span><small>/ @TotalCount</small>
+            </div>
+        </div>
+
+        <div class="rewards__grid">
+            @foreach (var achievement in Summary.Achievements.OrderBy(a => a.SortOrder))
+            {
+                <article class="reward @(achievement.Unlocked ? "reward--unlocked" : "reward--locked")">
+                    <div class="reward__icon">
+                        <Icon Name="@achievement.Icon" Size="22" />
+                    </div>
+
+                    <div class="reward__body">
+                        <h3 class="reward__title">@achievement.Title</h3>
+                        <p class="reward__desc">@achievement.Description</p>
+
+                        <div class="bar bar--emerald reward__bar" role="progressbar"
+                             aria-valuemin="0" aria-valuemax="@achievement.Target" aria-valuenow="@achievement.Progress"
+                             aria-label="@($"{achievement.Title}: {achievement.Progress} de {achievement.Target}")">
+                            <div class="bar__fill" style="width: calc(@achievement.Progress * 100% / @achievement.Target)"></div>
+                        </div>
+
+                        <div class="reward__meta">
+                            <span class="reward__progress mono">@achievement.Progress / @achievement.Target</span>
+                            <span class="reward__state">@(achievement.Unlocked ? "Desbloqueada" : "Bloqueada")</span>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+
+        @if (Summary.Completed)
+        {
+            <div class="rewards__complete">
+                <div class="rewards__seal">
+                    <Icon Name="trophy" Size="26" />
+                </div>
+                <div class="rewards__complete-text">
+                    <p class="eyebrow">18 de 18 jefes</p>
+                    <h3>Completaste el juego</h3>
+                    <p>@CompletionDate</p>
+                </div>
+                @if (IsAuthenticated)
+                {
+                    <a class="btn btn--gold rewards__cta" href="/recompensas/tarjeta" download>
+                        <Icon Name="trophy" Size="16" />
+                        Descargar tarjeta
+                    </a>
+                }
+                else
+                {
+                    <a class="btn btn--gold rewards__cta" href="/cuenta/registrar">
+                        <Icon Name="book" Size="16" />
+                        Crear cuenta para descargarla
+                    </a>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="rewards__hint">
+                Te faltan <strong>@Remaining</strong> jefes para desbloquear la tarjeta de finalización.
+            </p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public RewardSummaryDto? Summary { get; set; }
+    [Parameter] public bool IsAuthenticated { get; set; }
+
+    private int UnlockedCount => Summary?.UnlockedCount ?? 0;
+    private int TotalCount => Summary?.Achievements.Count ?? 0;
+    private int Remaining => Summary is null ? 0 : Math.Max(0, Summary.Total - Summary.Defeated);
+
+    private string CompletionDate => Summary?.UpdatedAtUtc is DateTime completed
+        ? $"Completado el {completed.ToLocalTime():dd/MM/yyyy}"
+        : "Progreso completo";
+
+    private string TopIcon => Summary?.Achievements
+        .Where(a => a.Unlocked)
+        .OrderByDescending(a => a.SortOrder)
+        .Select(a => a.Icon)
+        .FirstOrDefault() ?? "trophy";
+
+    private string RankHint => Summary?.Title is null
+        ? "Derrotá un jefe para desbloquear tu primera insignia."
+        : $"{UnlockedCount} de {TotalCount} insignias desbloqueadas.";
+}

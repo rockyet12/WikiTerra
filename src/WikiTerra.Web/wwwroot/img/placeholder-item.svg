@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Ítem sin imagen">
+  <defs>
+    <linearGradient id="pi" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2320"/>
+      <stop offset="1" stop-color="#1d1714"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="8" fill="url(#pi)"/>
+  <rect x="1" y="1" width="62" height="62" rx="7" fill="none" stroke="#3a2e26" stroke-width="2"/>
+  <g fill="none" stroke="#564437" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 14v8"/>
+    <path d="M32 42v8"/>
+    <path d="M22 20h20v24H22z"/>
+    <path d="M22 28h20"/>
+  </g>
+  <circle cx="32" cy="36" r="4" fill="none" stroke="#e8b04b" stroke-width="2.4" opacity="0.8"/>
+</svg>

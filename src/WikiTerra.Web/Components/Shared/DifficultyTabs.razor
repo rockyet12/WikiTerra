@@ -1,0 +1,70 @@
+@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+
+<div class="tabs difficulty-tabs @(Compact ? "tabs--compact" : null)" role="tablist"
+     aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Dificultad del mundo" : Label)">
+    @foreach (var option in Options)
+    {
+        var isActive = Current == option.Value;
+        <button type="button" role="tab" class="tabs__tab @(isActive ? "is-active" : null)"
+                aria-selected="@(isActive ? "true" : "false")"
+                title="@option.Description"
+                @onclick="() => SelectAsync(option.Value)">
+            @if (!Compact)
+            {
+                <span>@option.Label</span>
+            }
+            else
+            {
+                <span>@option.Short</span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    [CascadingParameter(Name = "Difficulty")] private DifficultyState? Global { get; set; }
+
+    [Parameter] public GameDifficulty? Value { get; set; }
+    [Parameter] public EventCallback<GameDifficulty> ValueChanged { get; set; }
+    [Parameter] public EventCallback<GameDifficulty> OnChange { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ShowJourney { get; set; }
+    [Parameter] public string? Label { get; set; }
+
+    private GameDifficulty Current => Value ?? Global?.Value ?? GameDifficulty.Classic;
+
+    private IEnumerable<DifficultyOption> Options
+    {
+        get
+        {
+            if (ShowJourney)
+                yield return new(GameDifficulty.Journey, "Viaje", "Viaje", "Factor de defensa 0,5 (igual que Clásico)");
+
+            yield return new(GameDifficulty.Classic, "Clásico", "Clásico", "Factor de defensa 0,5");
+            yield return new(GameDifficulty.Expert, "Experto", "Experto", "Factor de defensa 0,75");
+            yield return new(GameDifficulty.Master, "Maestro", "Maestro", "Factor de defensa 1,0");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (Global is not null) Global.Changed += HandleGlobalChanged;
+    }
+
+    private void HandleGlobalChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SelectAsync(GameDifficulty value)
+    {
+        Global?.Set(value);
+        await ValueChanged.InvokeAsync(value);
+        await OnChange.InvokeAsync(value);
+    }
+
+    public void Dispose()
+    {
+        if (Global is not null) Global.Changed -= HandleGlobalChanged;
+    }
+
+    private sealed record DifficultyOption(GameDifficulty Value, string Label, string Short, string Description);
+}

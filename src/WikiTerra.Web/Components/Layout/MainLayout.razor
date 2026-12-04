@@ -1,0 +1,187 @@
+﻿@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject RewardsState Rewards
+
+<CascadingValue Value="Search" Name="SearchOverlay">
+    <CascadingValue Value="Difficulty" Name="Difficulty">
+        <header class="site-header" data-site-header>
+            <div class="container site-header__inner">
+                <a class="brand" href="" aria-label="WikiTerra, ir al inicio">
+                    <span class="brand__mark" aria-hidden="true">
+                        <Icon Name="sword" Size="20" StrokeWidth="1.8" />
+                    </span>
+                    <span class="brand__text">
+                        <span class="brand__name">WikiTerra</span>
+                        <span class="brand__sub">wiki de Terraria</span>
+                    </span>
+                </a>
+
+                <nav class="site-nav" aria-label="Navegación principal">
+                    <NavMenu />
+                </nav>
+
+                <div class="header__actions">
+                    <AuthorizeView>
+                        <Authorized>
+                            <div class="account-chip" title="@context.User.Identity?.Name">
+                                <a class="account-chip__link" href="/perfil" aria-label="Ver mi perfil">
+                                    <span class="account-chip__avatar" aria-hidden="true">@Avatar(context.User.Identity?.Name)</span>
+                                    <span class="account-chip__text">
+                                        <span class="account-chip__name">@context.User.Identity?.Name</span>
+                                        @if (!string.IsNullOrWhiteSpace(Rewards.Title))
+                                        {
+                                            <span class="account-chip__title">@Rewards.Title</span>
+                                        }
+                                    </span>
+                                </a>
+                                <form method="post" action="/auth/logout" class="account-chip__form">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="account-chip__logout"
+                                            aria-label="Cerrar sesión" title="Cerrar sesión">
+                                        <Icon Name="close" Size="14" />
+                                    </button>
+                                </form>
+                            </div>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a class="account-chip account-chip--login" href="/cuenta/ingresar"
+                               aria-label="Ingresar" title="Ingresar">
+                                <Icon Name="user" Size="16" />
+                                <span>Ingresar</span>
+                            </a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+
+                    <div class="header__difficulty">
+                        <DifficultyTabs OnChange="OnDifficultyChangedAsync" Compact="true" Label="Dificultad" ShowJourney="false" />
+                    </div>
+
+                    <button type="button" class="search-trigger" @onclick="OpenSearchAsync"
+                            aria-haspopup="dialog" aria-expanded="@(searchOpen ? "true" : "false")"
+                            aria-controls="gs-dialog" aria-label="Abrir el buscador (Ctrl K)">
+                        <Icon Name="search" Size="17" />
+                        <span class="search-trigger__label">Buscar</span>
+                        <kbd class="search-trigger__kbd" aria-hidden="true">Ctrl K</kbd>
+                    </button>
+
+                    <button type="button" class="hamburger" aria-label="@(menuOpen ? "Cerrar menú" : "Abrir menú")"
+                            aria-expanded="@(menuOpen ? "true" : "false")" aria-controls="mobile-nav" @onclick="ToggleMenu">
+                        <Icon Name="@(menuOpen ? "close" : "menu")" Size="22" />
+                    </button>
+                </div>
+            </div>
+
+            <div id="mobile-nav" class="mobile-nav @(menuOpen ? "mobile-nav--open" : null)" hidden="@(!menuOpen)">
+                <div class="container mobile-nav__inner">
+                    <nav class="mobile-nav__links" aria-label="Navegación principal móvil">
+                        <NavMenu OnNavigate="CloseMenu" Variant="Mobile" />
+                    </nav>
+                    <div class="mobile-nav__footer">
+                        <DifficultyTabs OnChange="OnDifficultyChangedAsync" Label="Dificultad" ShowJourney="false" />
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main id="main-content" class="site-main">
+            @Body
+        </main>
+
+        <footer class="site-footer">
+            <div class="container site-footer__inner">
+                <div class="site-footer__brand">
+                    <span class="brand__name">WikiTerra</span>
+                    <p>Wiki en español del Terraria base. Los nombres de jefes, ítems y enemigos conservan su forma oficial en inglés, como en el juego.</p>
+                </div>
+                <nav class="site-footer__nav" aria-label="Navegación del pie de página">
+                    <a href="/jefes">Jefes</a>
+                    <a href="/items">Ítems</a>
+                    <a href="/enemigos">Enemigos</a>
+                    <a href="/calculadora">Calculadora de daño</a>
+                    <a href="/progreso">Mi progreso</a>
+                </nav>
+                <p class="site-footer__legal">
+                    Proyecto no oficial hecho por fans. Terraria y todo su contenido son propiedad de Re-Logic.
+                </p>
+            </div>
+        </footer>
+    </CascadingValue>
+</CascadingValue>
+
+<GlobalSearch @bind-Open="searchOpen" />
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ha ocurrido un error inesperado.
+    <a href="." class="reload">Recargar</a>
+    <button type="button" class="dismiss" aria-label="Cerrar aviso" onclick="this.parentElement.style.display='none'">×</button>
+</div>
+
+@code {
+    public DifficultyState Difficulty { get; } = new();
+
+    private readonly SearchOverlay Search = new();
+    private bool menuOpen;
+    private bool searchOpen;
+    private bool difficultyLoaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Search.Open = OpenSearchAsync;
+        Rewards.Changed += HandleRewardsChanged;
+        await Rewards.EnsureLoadedAsync();
+    }
+
+    private void HandleRewardsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Rewards.Changed -= HandleRewardsChanged;
+
+    private static string Avatar(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "·" : name.Trim()[..1].ToUpperInvariant();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        if (!difficultyLoaded)
+        {
+            difficultyLoaded = true;
+
+            try
+            {
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+                var stored = await module.InvokeAsync<string?>("getLocal", DifficultyState.StorageKey, null);
+                Difficulty.SetInitial(DifficultyState.Parse(stored));
+                StateHasChanged();
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+
+        await Rewards.EnsureLoadedAsync();
+    }
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+
+    private void CloseMenu() => menuOpen = false;
+
+    private Task OpenSearchAsync()
+    {
+        menuOpen = false;
+        searchOpen = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task OnDifficultyChangedAsync(GameDifficulty value)
+    {
+        Difficulty.Set(value);
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("setLocal", DifficultyState.StorageKey, value.ToString());
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+}

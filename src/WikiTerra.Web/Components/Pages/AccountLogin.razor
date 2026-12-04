@@ -1,0 +1,54 @@
+@page "/cuenta/ingresar"
+
+<PageTitle>Ingresar — WikiTerra</PageTitle>
+
+<div class="account">
+    <div class="account__card panel panel--pad">
+        <p class="eyebrow">tu progreso en todas partes</p>
+        <h1 class="account__title">Ingresar</h1>
+        <p class="account__lede">
+            Iniciá sesión para guardar tu checklist de jefes, muertes y notas en tu cuenta.
+        </p>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert--error account__error" role="alert" aria-live="assertive">
+                <Icon Name="alert" Size="18" />
+                <div>
+                    <strong>No pudimos ingresar.</strong>
+                    Revisá tu email y contraseña e intentá de nuevo.
+                </div>
+            </div>
+        }
+
+        <form method="post" action="/auth/login" class="account__form">
+            <AntiforgeryToken />
+
+            <div class="field">
+                <label for="login-email">Email</label>
+                <input id="login-email" name="Email" type="email" class="input"
+                       autocomplete="email" required maxlength="256" />
+            </div>
+
+            <div class="field">
+                <label for="login-password">Contraseña</label>
+                <input id="login-password" name="Password" type="password" class="input"
+                       autocomplete="current-password" required minlength="8" maxlength="128" />
+            </div>
+
+            <button type="submit" class="btn btn--gold account__submit">
+                <Icon Name="book" Size="16" />
+                Ingresar
+            </button>
+        </form>
+
+        <p class="account__switch">
+            ¿Todavía no tenés cuenta?
+            <a href="/cuenta/registrar">Crear cuenta</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+}

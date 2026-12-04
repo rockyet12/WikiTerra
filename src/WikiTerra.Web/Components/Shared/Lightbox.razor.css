@@ -1,0 +1,34 @@
+.lb-trigger {
+    position: relative;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: inherit;
+    cursor: zoom-in;
+    color: inherit;
+    width: 100%;
+}
+
+.lb-trigger:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+.lb-trigger__hint {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(20, 16, 14, 0.85);
+    border: 1px solid var(--border-strong);
+    color: var(--gold);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+    pointer-events: none;
+}
+
+.lb-trigger:hover .lb-trigger__hint,
+.lb-trigger:focus-visible .lb-trigger__hint { opacity: 1; transform: none; }

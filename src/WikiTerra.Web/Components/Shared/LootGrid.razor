@@ -1,0 +1,177 @@
+@using WikiTerra.Core.Primitives
+@using WikiTerra.Web.Components.Shared
+@inject IJSRuntime JS
+
+<section class="loot" aria-labelledby="loot-title">
+    <div class="loot__head">
+        <h2 id="loot-title" class="panel-title mb-0">
+            <Icon Name="crystal" Size="16" />
+            Botín
+        </h2>
+        <span class="badge">@Drops.Count @(Drops.Count == 1 ? "objeto" : "objetos")</span>
+    </div>
+
+    <div class="tabs loot__tabs" role="tablist" aria-label="Modo de botín" @onkeydown="OnTabKeyDownAsync">
+        @foreach (var mode in Modes)
+        {
+            var count = CountFor(mode.Value);
+            var active = mode.Value == Current;
+            <button type="button" role="tab" class="tabs__tab @(active ? "is-active" : null)"
+                    id="@($"loot-tab-{mode.Value}")" aria-controls="loot-panel"
+                    aria-selected="@(active ? "true" : "false")"
+                    tabindex="@(active ? 0 : -1)"
+                    disabled="@(count == 0)"
+                    @onclick="() => SelectAsync(mode.Value)">
+                @mode.Label
+                <span class="loot__count">@count</span>
+            </button>
+        }
+    </div>
+
+    @if (Visible.Count == 0)
+    {
+        <div id="loot-panel" role="tabpanel" aria-labelledby="@($"loot-tab-{Current}")">
+            <EmptyState Icon="crystal" Title="Sin botín registrado"
+                        Message="@($"No hay objetos documentados para el modo {ModeLabel(Current)}.")" />
+        </div>
+    }
+    else
+    {
+        var visible = Visible;
+
+        <ul class="loot__grid" id="loot-panel" role="tabpanel" aria-labelledby="@($"loot-tab-{Current}")">
+            @for (var index = 0; index < visible.Count; index++)
+            {
+                var drop = visible[index];
+                var src = MediaUrl.For(drop.ImageFile, MediaUrl.ItemPlaceholder);
+                <li class="loot__item">
+                    <button type="button" class="loot__thumb" data-lightbox="@src"
+                            data-lightbox-caption="@drop.Name"
+                            data-lightbox-alt="@($"Imagen ampliada de {drop.Name}")"
+                            aria-label="@($"Ampliar imagen de {drop.Name}")">
+                        <img src="@src" alt="" loading="lazy" decoding="async" />
+                    </button>
+                    <div class="loot__info">
+                        <span class="tip loot__tip" tabindex="0" aria-describedby="@($"drop-tip-{index}")">
+                            <span class="loot__name">@drop.Name</span>
+                            <span id="@($"drop-tip-{index}")" class="tip__bubble loot__bubble" role="tooltip">
+                                <strong class="loot__bubble-name">@drop.Name</strong>
+                                <span class="loot__bubble-row">
+                                    <span>Probabilidad</span>
+                                    <span class="mono">@(string.IsNullOrWhiteSpace(drop.Rate) ? "—" : drop.Rate)</span>
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(drop.Quantity))
+                                {
+                                    <span class="loot__bubble-row">
+                                        <span>Cantidad</span>
+                                        <span class="mono">@drop.Quantity</span>
+                                    </span>
+                                }
+                                <span class="loot__bubble-row">
+                                    <span>Modo</span>
+                                    <span>@ModeLabel(drop.Mode)</span>
+                                </span>
+                            </span>
+                        </span>
+                        <span class="loot__meta">
+                            @if (!string.IsNullOrWhiteSpace(drop.Quantity))
+                            {
+                                <span class="loot__qty">@drop.Quantity</span>
+                            }
+                            <span class="loot__rate">@(string.IsNullOrWhiteSpace(drop.Rate) ? "—" : drop.Rate)</span>
+                        </span>
+                    </div>
+                    <span class="badge badge--@ModeModifier(drop.Mode) loot__mode">@ModeLabel(drop.Mode)</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter] public IReadOnlyList<BossDropDto> Drops { get; set; } = Array.Empty<BossDropDto>();
+    [Parameter] public DropMode InitialMode { get; set; } = DropMode.Normal;
+
+    private DropMode Current { get; set; } = DropMode.Normal;
+    private bool initialized;
+
+    private static readonly (DropMode Value, string Label)[] Modes =
+    [
+        (DropMode.Normal, "Normal"),
+        (DropMode.Expert, "Experto"),
+        (DropMode.Master, "Maestro")
+    ];
+
+    protected override void OnParametersSet()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        Current = InitialMode;
+        if (CountFor(Current) == 0)
+        {
+            var firstWithItems = Modes.FirstOrDefault(m => CountFor(m.Value) > 0);
+            if (firstWithItems.Label is not null) Current = firstWithItems.Value;
+        }
+    }
+
+    private List<BossDropDto> Visible => Drops.Where(d => d.Mode == Current).ToList();
+
+    private int CountFor(DropMode mode) => Drops.Count(d => d.Mode == mode);
+
+    private Task SelectAsync(DropMode mode)
+    {
+        Current = mode;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Tablist accesible: ←/→ e Inicio/Fin mueven el foco entre los modos disponibles.</summary>
+    private Task OnTabKeyDownAsync(KeyboardEventArgs e)
+    {
+        var available = Modes.Where(m => CountFor(m.Value) > 0).Select(m => m.Value).ToList();
+        if (available.Count == 0) return Task.CompletedTask;
+
+        var index = available.IndexOf(Current);
+        if (index < 0) index = 0;
+
+        var next = e.Key switch
+        {
+            "ArrowRight" or "ArrowDown" => available[(index + 1) % available.Count],
+            "ArrowLeft" or "ArrowUp" => available[(index - 1 + available.Count) % available.Count],
+            "Home" => available[0],
+            "End" => available[^1],
+            _ => (DropMode?)null
+        };
+
+        if (next is null) return Task.CompletedTask;
+
+        Current = next.Value;
+        return FocusTabAsync(next.Value);
+    }
+
+    private async Task FocusTabAsync(DropMode mode)
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("focusElement", $"loot-tab-{mode}");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+
+    private static string ModeLabel(DropMode mode) => mode switch
+    {
+        DropMode.Expert => "Experto",
+        DropMode.Master => "Maestro",
+        _ => "Normal"
+    };
+
+    private static string ModeModifier(DropMode mode) => mode switch
+    {
+        DropMode.Expert => "copper",
+        DropMode.Master => "crimson",
+        _ => "gold"
+    };
+}

@@ -1,0 +1,34 @@
+﻿@page "/not-found"
+@using WikiTerra.Web.Components.Shared
+
+<PageTitle>Página no encontrada — WikiTerra</PageTitle>
+
+<div class="notfound">
+    <div class="container notfound__inner">
+        <p class="notfound__code" aria-hidden="true">4 0 4</p>
+
+        <h1 class="notfound__title">Esta zona no está generada</h1>
+        <p class="notfound__text">
+            La página que buscas no existe, o todavía no hemos excavado hasta ahí.
+            Prueba con el buscador o vuelve a una sección conocida.
+        </p>
+
+        <div class="notfound__actions">
+            <a class="btn btn--gold" href="/">
+                <Icon Name="moon" Size="17" />
+                Volver al inicio
+            </a>
+            <a class="btn btn--ghost" href="/jefes">
+                <Icon Name="skull" Size="17" />
+                Explorar jefes
+            </a>
+        </div>
+
+        <nav class="notfound__links" aria-label="Secciones de la wiki">
+            <a href="/items">Ítems</a>
+            <a href="/enemigos">Enemigos</a>
+            <a href="/calculadora">Calculadora de daño</a>
+            <a href="/progreso">Mi progreso</a>
+        </nav>
+    </div>
+</div>

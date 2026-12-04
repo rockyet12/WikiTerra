@@ -1,0 +1,324 @@
+@page "/calculadora"
+@using WikiTerra.Core.Domain
+@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Calculadora de daño — WikiTerra</PageTitle>
+
+<div class="page-head">
+    <div class="container">
+        <nav class="crumbs" aria-label="Ruta de navegación">
+            <a href="/">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Calculadora</span>
+        </nav>
+        <div class="page-head__row">
+            <div>
+                <p class="eyebrow">fórmula oficial del juego</p>
+                <h1 class="page-head__title">Calculadora de daño</h1>
+                <p class="lede">
+                    Daño neto = <code>floor(ataque − defensa × factor)</code>, con un mínimo de 1.
+                    El factor es 0,5 en Classic/Viaje, 0,75 en Expert y 1,0 en Master.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="section section--tight">
+    <div class="container calc">
+        <div class="calc__inputs panel panel--pad">
+            <h2 class="panel-title">
+                <Icon Name="swords" Size="16" />
+                Parámetros
+            </h2>
+
+            <div class="calc__grid">
+                <div class="field">
+                    <label for="calc-attack">Daño del ataque</label>
+                    <input id="calc-attack" class="input mono" type="number" min="0" max="99999" step="1"
+                           value="@_attack" @oninput="OnAttackInputAsync" />
+                    <input class="range mt-1" type="range" min="0" max="600" step="1" value="@_attack"
+                           aria-label="Ajustar daño del ataque" @oninput="OnAttackRangeAsync" />
+                </div>
+
+                <div class="field">
+                    <label for="calc-defense">Defensa del jugador</label>
+                    <input id="calc-defense" class="input mono" type="number" min="0" max="9999" step="1"
+                           value="@_defense" @oninput="OnDefenseInputAsync" />
+                    <input class="range mt-1" type="range" min="0" max="200" step="1" value="@_defense"
+                           aria-label="Ajustar defensa" @oninput="OnDefenseRangeAsync" />
+                </div>
+
+                <div class="field">
+                    <label for="calc-health">Vida máxima</label>
+                    <input id="calc-health" class="input mono" type="number" min="1" max="9999" step="1"
+                           value="@_health" @oninput="OnHealthInputAsync" />
+                    <div class="calc__chips">
+                        @foreach (var preset in HealthPresets)
+                        {
+                            <button type="button" class="chip @(_health == preset.Value ? "chip--active" : null)"
+                                    @onclick="() => SetHealthAsync(preset.Value)">@preset.Label</button>
+                        }
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label>Dificultad</label>
+                    <DifficultyTabs Value="@_difficulty" ValueChanged="OnDifficultyChangedAsync" ShowJourney="true" />
+                    <p class="calc__note">
+                        Factor de defensa aplicado: <strong class="text-gold">@DefenseCalculator.FactorFor(_difficulty)</strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="calc__results" aria-live="polite">
+            <div class="result result--primary">
+                <span class="result__label">Daño neto por golpe</span>
+                <span class="result__value">@_net</span>
+                <span class="result__hint">@( _net == 1 && _attack <= _defense ? "daño mínimo (1)" : $"de {_attack} de ataque")</span>
+            </div>
+
+            <div class="result">
+                <span class="result__label">Absorbido por defensa</span>
+                <span class="result__value result__value--sm">@_absorbed</span>
+                <span class="result__hint">@DisplayText.Percent(_attack == 0 ? 0 : _absorbed / (double)_attack) del golpe</span>
+            </div>
+
+            <div class="result">
+                <span class="result__label">Golpes para morir</span>
+                <span class="result__value result__value--sm">@_hits</span>
+                <span class="result__hint">con @DisplayText.Number(_health) de vida</span>
+            </div>
+
+            <div class="result result--wide">
+                <span class="result__label">Rango con randomización ±15%</span>
+                <div class="result__range">
+                    <span class="result__bound">
+                        <span class="result__bound-label">Mínimo</span>
+                        <span class="result__bound-value mono">@_lowDamage</span>
+                        <span class="result__bound-sub">@_lowHits golpes</span>
+                    </span>
+                    <span class="result__arrow" aria-hidden="true">
+                        <Icon Name="arrow-right" Size="18" />
+                    </span>
+                    <span class="result__bound">
+                        <span class="result__bound-label">Máximo</span>
+                        <span class="result__bound-value mono">@_highDamage</span>
+                        <span class="result__bound-sub">@_highHits golpes</span>
+                    </span>
+                </div>
+                <p class="result__hint">
+                    El juego randomiza el daño del ataque entre @_randomLow y @_randomHigh antes de aplicar la defensa.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="tabla-title">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div>
+                <h2 id="tabla-title">Defensa frente a daño</h2>
+                <p>Cambia el slider para mover el daño base y ver cómo varía el daño neto según la defensa.</p>
+            </div>
+            <div class="calc__slider">
+                <label class="label" for="table-attack">Daño base: <span class="text-gold mono">@_tableAttack</span></label>
+                <input id="table-attack" class="range" type="range" min="10" max="500" step="5"
+                       value="@_tableAttack" @oninput="OnTableAttackAsync" />
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data calc-table">
+                <caption class="sr-only">Tabla de daño neto por nivel de defensa</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="num">Defensa</th>
+                        <th scope="col" class="num">Daño neto</th>
+                        <th scope="col" class="num calc-table__extra">Absorbido</th>
+                        <th scope="col" class="num calc-table__extra">% reducido</th>
+                        <th scope="col">Golpes con @DisplayText.Number(_health) de vida</th>
+                        <th scope="col" class="num calc-table__wide">Al 85%</th>
+                        <th scope="col" class="num calc-table__wide">Al 115%</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in TableRows)
+                    {
+                        <tr class="@(row.Defense == _defense ? "row--active" : null)">
+                            <th scope="row" class="num mono">@row.Defense</th>
+                            <td class="num mono tabular">@row.Net</td>
+                            <td class="num mono tabular text-dim calc-table__extra">@row.Absorbed</td>
+                            <td class="num tabular text-dim calc-table__extra">@DisplayText.Percent(row.Ratio)</td>
+                            <td class="tabular">@row.Hits</td>
+                            <td class="num mono tabular text-dim calc-table__wide">@row.LowNet</td>
+                            <td class="num mono tabular text-dim calc-table__wide">@row.HighNet</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+@code {
+    private static readonly (string Label, int Value)[] HealthPresets =
+    [
+        ("100", 100),
+        ("200", 200),
+        ("300", 300),
+        ("400", 400),
+        ("500", 500)
+    ];
+
+    private int _attack = 60;
+    private int _defense = 30;
+    private int _health = 200;
+    private int _tableAttack = 100;
+    private GameDifficulty _difficulty = GameDifficulty.Classic;
+
+    private int _net;
+    private int _absorbed;
+    private int _hits;
+    private int _lowDamage;
+    private int _highDamage;
+    private int _lowHits;
+    private int _highHits;
+    private int _randomLow;
+    private int _randomHigh;
+
+    [CascadingParameter(Name = "Difficulty")] private DifficultyState? GlobalDifficulty { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (GlobalDifficulty is not null)
+        {
+            _difficulty = GlobalDifficulty.Value;
+            GlobalDifficulty.Changed += HandleGlobalDifficultyChanged;
+        }
+
+        Recompute();
+    }
+
+    private void HandleGlobalDifficultyChanged() => _ = InvokeAsync(() =>
+    {
+        if (GlobalDifficulty is null) return;
+        _difficulty = GlobalDifficulty.Value;
+        Recompute();
+        StateHasChanged();
+    });
+
+    private void Recompute()
+    {
+        _net = DefenseCalculator.NetDamage(_attack, _defense, _difficulty);
+        _absorbed = DefenseCalculator.Absorbed(_attack, _defense, _difficulty);
+        _hits = DefenseCalculator.HitsSurvived(_health, _attack, _defense, _difficulty);
+
+        var (low, high) = DefenseCalculator.RandomizedDamage(_attack);
+        _randomLow = low;
+        _randomHigh = high;
+        _lowDamage = DefenseCalculator.NetDamage(low, _defense, _difficulty);
+        _highDamage = DefenseCalculator.NetDamage(high, _defense, _difficulty);
+        _lowHits = DefenseCalculator.HitsSurvived(_health, low, _defense, _difficulty);
+        _highHits = DefenseCalculator.HitsSurvived(_health, high, _defense, _difficulty);
+    }
+
+    private Task OnAttackInputAsync(ChangeEventArgs e) => SetAttackAsync(ParseInt(e, _attack));
+
+    private Task OnAttackRangeAsync(ChangeEventArgs e) => SetAttackAsync(ParseInt(e, _attack));
+
+    private Task SetAttackAsync(int value)
+    {
+        _attack = Math.Clamp(value, 0, 99999);
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnDefenseInputAsync(ChangeEventArgs e)
+    {
+        _defense = Math.Clamp(ParseInt(e, _defense), 0, 9999);
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnDefenseRangeAsync(ChangeEventArgs e)
+    {
+        _defense = Math.Clamp(ParseInt(e, _defense), 0, 200);
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnHealthInputAsync(ChangeEventArgs e)
+    {
+        _health = Math.Clamp(ParseInt(e, _health), 1, 9999);
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task SetHealthAsync(int value)
+    {
+        _health = value;
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnTableAttackAsync(ChangeEventArgs e)
+    {
+        _tableAttack = Math.Clamp(ParseInt(e, _tableAttack), 1, 5000);
+        return Task.CompletedTask;
+    }
+
+    private Task OnDifficultyChangedAsync(GameDifficulty value)
+    {
+        _difficulty = value;
+        GlobalDifficulty?.Set(value);
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private static int ParseInt(ChangeEventArgs e, int fallback) =>
+        int.TryParse(e.Value?.ToString(), out var value) ? value : fallback;
+
+    private IEnumerable<TableRow> TableRows
+    {
+        get
+        {
+            int[] defenses = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 999];
+
+            foreach (var defense in defenses)
+            {
+                var net = DefenseCalculator.NetDamage(_tableAttack, defense, _difficulty);
+                var absorbed = DefenseCalculator.Absorbed(_tableAttack, defense, _difficulty);
+                var (low, high) = DefenseCalculator.RandomizedDamage(_tableAttack);
+
+                yield return new TableRow(
+                    defense,
+                    net,
+                    absorbed,
+                    _tableAttack == 0 ? 0 : absorbed / (double)_tableAttack,
+                    DefenseCalculator.HitsSurvived(_health, _tableAttack, defense, _difficulty),
+                    DefenseCalculator.NetDamage(low, defense, _difficulty),
+                    DefenseCalculator.NetDamage(high, defense, _difficulty));
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (GlobalDifficulty is not null) GlobalDifficulty.Changed -= HandleGlobalDifficultyChanged;
+    }
+
+    private sealed record TableRow(
+        int Defense,
+        int Net,
+        int Absorbed,
+        double Ratio,
+        int Hits,
+        int LowNet,
+        int HighNet);
+}

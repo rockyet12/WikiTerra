@@ -1,0 +1,129 @@
+.enemy-grid {
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
+}
+
+.enemy-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent 55%), var(--bg-2);
+    overflow: hidden;
+    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    will-change: transform;
+}
+
+.enemy-card:hover {
+    border-color: rgba(200, 115, 74, 0.45);
+    box-shadow: 0 14px 32px -18px rgba(0, 0, 0, 0.85);
+}
+
+.enemy-card__media {
+    aspect-ratio: 16 / 10;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(90% 80% at 50% 110%, rgba(87, 201, 139, 0.12), transparent 62%),
+        linear-gradient(160deg, #26201c, #151110);
+    border-bottom: 1px solid var(--border-soft);
+    overflow: hidden;
+    padding: 0.6rem;
+}
+
+.enemy-card__zoom {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    width: 100%;
+    height: 100%;
+    cursor: zoom-in;
+    border-radius: var(--r-md);
+}
+
+.enemy-card__zoom img,
+.enemy-card__media img {
+    width: 68%;
+    height: 68%;
+    margin-inline: auto;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+    transition: transform 0.35s var(--ease);
+}
+
+.enemy-card:hover .enemy-card__zoom img { transform: scale(1.1); }
+
+.enemy-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.75rem 0.85rem 0.9rem;
+    flex: 1 1 auto;
+}
+
+.enemy-card__name {
+    margin: 0;
+    font-family: var(--font-pixel-soft);
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.enemy-card__tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.enemy-card__tags .badge { font-size: 0.62rem; padding: 0.14rem 0.45rem; }
+
+.enemy-card__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0.15rem 0 0;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border-soft);
+}
+
+.enemy-card__stats dt {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.1rem;
+}
+
+.enemy-card__stats dd {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.enemy-card__stats > div:nth-child(1) dd { color: #e88b80; }
+.enemy-card__stats > div:nth-child(2) dd { color: var(--gold); }
+.enemy-card__stats > div:nth-child(3) dd { color: var(--sky); }
+
+.enemy-card__money {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: auto 0 0;
+    padding-top: 0.4rem;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+}
+
+.enemy-card__money svg { color: var(--gold-deep); }
+
+.pager__info {
+    font-size: 0.78rem;
+    margin-left: 0.5rem;
+    width: 100%;
+    text-align: center;
+}
+
+@media (min-width: 640px) {
+    .pager__info { width: auto; margin-left: 1rem; }
+}

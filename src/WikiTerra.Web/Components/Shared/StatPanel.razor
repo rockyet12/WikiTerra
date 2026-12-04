@@ -1,0 +1,111 @@
+@using WikiTerra.Web.Components.Shared
+
+<section class="stat-panel panel panel--pad" aria-labelledby="stat-panel-title">
+    <div class="stat-panel__head">
+        <h2 id="stat-panel-title" class="panel-title mb-0">
+            <Icon Name="shield" Size="16" />
+            Estadísticas
+        </h2>
+        <DifficultyTabs Value="Difficulty" ValueChanged="OnDifficultyChangedAsync" Compact="true" ShowJourney="true" Label="Dificultad" />
+    </div>
+
+    <p class="stat-panel__hint">
+        Modo <strong>@DisplayText.DifficultyLabel(Difficulty)</strong> · los valores cambian al alternar la dificultad.
+    </p>
+
+    <div class="stat-panel__grid">
+        <div class="stat-card @(Highlight == StatHighlight.Life ? "stat-card--active" : null)">
+            <span class="stat-card__icon stat-card__icon--life"><Icon Name="heart" Size="16" /></span>
+            <span class="stat-card__label">Vida</span>
+            <span class="stat-card__value mono tabular">@DisplayText.Number(Life)</span>
+            @if (LifeBreakdown is not null)
+            {
+                <span class="stat-card__alt">@LifeBreakdown</span>
+            }
+        </div>
+
+        <div class="stat-card @(Highlight == StatHighlight.Damage ? "stat-card--active" : null)">
+            <span class="stat-card__icon stat-card__icon--damage"><Icon Name="swords" Size="16" /></span>
+            <span class="stat-card__label">Daño</span>
+            <span class="stat-card__value mono tabular">@DisplayText.Number(Damage)</span>
+            @if (DamageBreakdown is not null)
+            {
+                <span class="stat-card__alt">@DamageBreakdown</span>
+            }
+        </div>
+
+        <div class="stat-card">
+            <span class="stat-card__icon stat-card__icon--defense"><Icon Name="shield" Size="16" /></span>
+            <span class="stat-card__label">Defensa</span>
+            <span class="stat-card__value mono tabular">@DisplayText.Number(Defense)</span>
+            @if (DefenseHint is not null)
+            {
+                <span class="stat-card__alt">@DefenseHint</span>
+            }
+        </div>
+    </div>
+
+    @if (Immunities.Count > 0)
+    {
+        <div class="stat-panel__block">
+            <h3 class="stat-panel__subtitle">
+                <Icon Name="shield" Size="14" /> Inmunidades
+            </h3>
+            <div class="chip-list">
+                @foreach (var immunity in Immunities)
+                {
+                    <span class="chip chip--immunity">@immunity</span>
+                }
+            </div>
+        </div>
+    }
+
+    <dl class="stat-panel__meta">
+        @if (!string.IsNullOrWhiteSpace(Money))
+        {
+            <div>
+                <dt><Icon Name="coin" Size="13" /> Dinero</dt>
+                <dd class="mono">@Money</dd>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Knockback))
+        {
+            <div>
+                <dt><Icon Name="bolt" Size="13" /> Retroceso</dt>
+                <dd>@Knockback</dd>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Ai))
+        {
+            <div>
+                <dt><Icon Name="target" Size="13" /> IA</dt>
+                <dd>@Ai</dd>
+            </div>
+        }
+    </dl>
+</section>
+
+@code {
+    [Parameter] public GameDifficulty Difficulty { get; set; } = GameDifficulty.Classic;
+    [Parameter] public EventCallback<GameDifficulty> DifficultyChanged { get; set; }
+    [Parameter] public double? Life { get; set; }
+    [Parameter] public double? Damage { get; set; }
+    [Parameter] public double? Defense { get; set; }
+    [Parameter] public string? LifeBreakdown { get; set; }
+    [Parameter] public string? DamageBreakdown { get; set; }
+    [Parameter] public string? DefenseHint { get; set; }
+    [Parameter] public string? Money { get; set; }
+    [Parameter] public string? Knockback { get; set; }
+    [Parameter] public string? Ai { get; set; }
+    [Parameter] public IReadOnlyList<string> Immunities { get; set; } = Array.Empty<string>();
+    [Parameter] public StatHighlight Highlight { get; set; } = StatHighlight.None;
+
+    private async Task OnDifficultyChangedAsync(GameDifficulty value) => await DifficultyChanged.InvokeAsync(value);
+
+    public enum StatHighlight
+    {
+        None,
+        Life,
+        Damage
+    }
+}

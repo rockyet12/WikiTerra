@@ -1,0 +1,404 @@
+@page "/enemigos"
+@using Microsoft.AspNetCore.WebUtilities
+@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Enemigos — WikiTerra</PageTitle>
+
+<div class="page-head">
+    <div class="container">
+        <nav class="crumbs" aria-label="Ruta de navegación">
+            <a href="/">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Enemigos</span>
+        </nav>
+        <div class="page-head__row">
+            <div>
+                <p class="eyebrow">todo lo que quiere matarte</p>
+                <h1 class="page-head__title">Enemigos</h1>
+                <p class="lede">
+                    Criaturas comunes, eventos y variantes. Consulta vida, daño, defensa y el entorno
+                    donde aparecen, con la opción de incluir a los jefes en el listado.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="section section--tight">
+    <div class="container">
+        <div class="filters panel panel--pad">
+            <div class="filters__row">
+                <div class="field field--grow">
+                    <label for="enemy-search">Buscar</label>
+                    <div class="input-icon">
+                        <Icon Name="search" Size="16" />
+                        <input id="enemy-search" class="input" type="search"
+                               placeholder="Slime, Zombie, Mimic…"
+                               value="@_query" @oninput="OnQueryInputAsync" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="enemy-env">Entorno</label>
+                    <select id="enemy-env" class="select" @onchange="OnEnvironmentChangedAsync">
+                        <option value="" selected="@string.IsNullOrEmpty(_environment)">Todos los entornos</option>
+                        @foreach (var env in _environments)
+                        {
+                            <option value="@env" selected="@(env == _environment)">@env</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="enemy-page-size">Por página</label>
+                    <select id="enemy-page-size" class="select" @onchange="OnPageSizeChangedAsync">
+                        @foreach (var size in PageSizes)
+                        {
+                            <option value="@size" selected="@(size == _pageSize)">@size</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label class="label" for="include-bosses">Incluir jefes</label>
+                    <label class="switch" for="include-bosses">
+                        <input id="include-bosses" type="checkbox" checked="@_includeBosses"
+                               @onchange="OnIncludeBossesChangedAsync" />
+                        <span class="switch__track" aria-hidden="true"></span>
+                        <span>@(_includeBosses ? "Sí" : "No")</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="filters__active">
+                <span class="text-dim" aria-live="polite">
+                    @if (_loading)
+                    {
+                        <text>Buscando…</text>
+                    }
+                    else
+                    {
+                        <text>@DisplayText.Number(_total) @(_total == 1 ? "enemigo" : "enemigos")</text>
+                    }
+                </span>
+                @if (HasFilters)
+                {
+                    <button type="button" class="btn btn--ghost btn--sm" @onclick="ResetFiltersAsync">
+                        <Icon Name="reset" Size="14" />
+                        Limpiar
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section section--tight" aria-busy="@_loading">
+    <div class="container">
+        @if (_loading)
+        {
+            <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))">
+                @for (var i = 0; i < 8; i++)
+                {
+                    <div class="panel" style="padding:0;overflow:hidden" aria-hidden="true">
+                        <Skeleton Height="140px" />
+                        <div style="padding:0.9rem">
+                            <Skeleton Lines="2" LineHeight="11" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <EmptyState Icon="alert" Title="No se pudieron cargar los enemigos" Message="@_error">
+                <button type="button" class="btn btn--ghost btn--sm" @onclick="SearchAsync">Reintentar</button>
+            </EmptyState>
+        }
+        else if (_enemies.Count == 0)
+        {
+            <EmptyState Icon="eye" Title="@(_total == 0 && !HasFilters ? "Todavía no hay enemigos cargados" : "Sin enemigos que coincidan")"
+                        Message="@(_total == 0 && !HasFilters ? "La importación de datos aún no ha terminado." : "Prueba otro nombre o cambia el entorno.")">
+                <button type="button" class="btn btn--ghost btn--sm" @onclick="ResetFiltersAsync">Limpiar filtros</button>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="enemy-grid">
+                @for (var i = 0; i < _enemies.Count; i++)
+                {
+                    var enemy = _enemies[i];
+                    <article class="enemy-card" data-reveal data-reveal-delay="@((i % 8) * 45)" data-tilt="4">
+                        <div class="enemy-card__media">
+                            <button type="button" class="enemy-card__zoom"
+                                    data-lightbox="@MediaUrl.For(enemy.ImageFile, MediaUrl.EnemyPlaceholder)"
+                                    data-lightbox-caption="@enemy.Name"
+                                    data-lightbox-alt="@($"Imagen ampliada de {enemy.Name}")"
+                                    aria-label="@($"Ampliar imagen de {enemy.Name}")">
+                                <img src="@MediaUrl.For(enemy.ImageFile, MediaUrl.EnemyPlaceholder)"
+                                     alt="@($"Imagen de {enemy.Name}")" loading="lazy" decoding="async"
+                                     onerror="this.onerror=null;this.src='@MediaUrl.EnemyPlaceholder';" />
+                            </button>
+                        </div>
+                        <div class="enemy-card__body">
+                            <h2 class="enemy-card__name">@enemy.Name</h2>
+                            <div class="enemy-card__tags">
+                                @if (!string.IsNullOrWhiteSpace(enemy.Environment))
+                                {
+                                    <span class="badge"><Icon Name="map" Size="11" /> @enemy.Environment</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(enemy.Types))
+                                {
+                                    <span class="badge">@enemy.Types</span>
+                                }
+                            </div>
+                            <dl class="enemy-card__stats">
+                                <div>
+                                    <dt>Vida</dt>
+                                    <dd class="mono tabular">@DisplayText.Number(enemy.Life)</dd>
+                                </div>
+                                <div>
+                                    <dt>Daño</dt>
+                                    <dd class="mono tabular">@DisplayText.Number(enemy.Damage)</dd>
+                                </div>
+                                <div>
+                                    <dt>Defensa</dt>
+                                    <dd class="mono tabular">@DisplayText.Number(enemy.Defense)</dd>
+                                </div>
+                            </dl>
+                            @if (!string.IsNullOrWhiteSpace(enemy.Money))
+                            {
+                                <p class="enemy-card__money"><Icon Name="coin" Size="12" /> @enemy.Money</p>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+
+            @if (_totalPages > 1)
+            {
+                <nav class="pager" aria-label="Paginación de enemigos">
+                    <button type="button" class="pager__btn" disabled="@(!_hasPrevious)" @onclick="() => GoToPageAsync(_page - 1)"
+                            aria-label="Página anterior">
+                        <Icon Name="arrow-left" Size="16" />
+                    </button>
+
+                    @foreach (var p in PageWindow())
+                    {
+                        if (p == 0)
+                        {
+                            <span class="pager__gap" aria-hidden="true">…</span>
+                        }
+                        else
+                        {
+                            var target = p;
+                            <button type="button" class="pager__btn"
+                                    aria-current="@(target == _page ? "page" : null)"
+                                    aria-label="@($"Página {target}")"
+                                    @onclick="() => GoToPageAsync(target)">@target</button>
+                        }
+                    }
+
+                    <button type="button" class="pager__btn" disabled="@(!_hasNext)" @onclick="() => GoToPageAsync(_page + 1)"
+                            aria-label="Página siguiente">
+                        <Icon Name="arrow-right" Size="16" />
+                    </button>
+
+                    <span class="pager__info text-dim">Página @_page de @_totalPages</span>
+                </nav>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private static readonly int[] PageSizes = [24, 48, 96];
+
+    private List<EnemyDto> _enemies = [];
+    private List<string> _environments = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _query = "";
+    private string _environment = "";
+    private bool _includeBosses;
+    private int _page = 1;
+    private int _pageSize = 24;
+    private int _total;
+    private int _totalPages = 1;
+    private bool _hasPrevious;
+    private bool _hasNext;
+    private bool _environmentsLoaded;
+    private CancellationTokenSource? _cts;
+
+    private bool HasFilters =>
+        !string.IsNullOrWhiteSpace(_query) || !string.IsNullOrWhiteSpace(_environment) || _includeBosses;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("q", out var q) && !string.IsNullOrWhiteSpace(q))
+        {
+            _query = q.ToString();
+        }
+
+        await LoadEnvironmentsAsync();
+        await SearchAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("refreshAnimations");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task LoadEnvironmentsAsync()
+    {
+        if (_environmentsLoaded) return;
+        _environmentsLoaded = true;
+
+        var repo = Services.TryGet<IEnemyRepository>();
+        if (repo is null) return;
+
+        try
+        {
+            _environments = (await repo.GetEnvironmentsAsync()).ToList();
+        }
+        catch (Exception)
+        {
+            _environments = [];
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var source = new CancellationTokenSource();
+        _cts = source;
+        var token = source.Token;
+
+        _loading = true;
+        _error = null;
+
+        var repo = Services.TryGet<IEnemyRepository>();
+        if (repo is null)
+        {
+            _error = "El servicio de enemigos todavía no está disponible. La base puede estar importándose.";
+            _loading = false;
+            return;
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_query)) await Task.Delay(220, token);
+
+            var result = await repo.SearchAsync(
+                string.IsNullOrWhiteSpace(_query) ? null : _query.Trim(),
+                string.IsNullOrWhiteSpace(_environment) ? null : _environment,
+                _includeBosses,
+                _page,
+                _pageSize,
+                token);
+
+            if (token.IsCancellationRequested) return;
+
+            _enemies = result?.Items?.ToList() ?? [];
+            _total = result?.TotalCount ?? 0;
+            _totalPages = result?.TotalPages ?? 1;
+            _hasPrevious = result?.HasPrevious ?? false;
+            _hasNext = result?.HasNext ?? false;
+
+            if (_page > Math.Max(1, _totalPages)) _page = Math.Max(1, _totalPages);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            _error = "No se pudo consultar la base de datos: " + ex.Message;
+            _enemies = [];
+            _total = 0;
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _loading = false;
+        }
+    }
+
+    private Task OnQueryInputAsync(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _page = 1;
+        return SearchAsync();
+    }
+
+    private Task OnEnvironmentChangedAsync(ChangeEventArgs e)
+    {
+        _environment = e.Value?.ToString() ?? "";
+        _page = 1;
+        return SearchAsync();
+    }
+
+    private Task OnIncludeBossesChangedAsync(ChangeEventArgs e)
+    {
+        _includeBosses = e.Value is bool b && b;
+        _page = 1;
+        return SearchAsync();
+    }
+
+    private Task OnPageSizeChangedAsync(ChangeEventArgs e)
+    {
+        _pageSize = int.TryParse(e.Value?.ToString(), out var size) && size > 0 ? size : 24;
+        _page = 1;
+        return SearchAsync();
+    }
+
+    private Task GoToPageAsync(int page)
+    {
+        if (page < 1 || (page > _totalPages && _totalPages > 0) || page == _page) return Task.CompletedTask;
+        _page = page;
+        return SearchAsync();
+    }
+
+    private Task ResetFiltersAsync()
+    {
+        _query = "";
+        _environment = "";
+        _includeBosses = false;
+        _page = 1;
+        return SearchAsync();
+    }
+
+    private IEnumerable<int> PageWindow()
+    {
+        const int span = 2;
+        var pages = new SortedSet<int> { 1, _totalPages };
+        for (var i = _page - span; i <= _page + span; i++)
+        {
+            if (i >= 1 && i <= _totalPages) pages.Add(i);
+        }
+
+        var previous = 0;
+        foreach (var p in pages)
+        {
+            if (previous != 0 && p - previous > 1) yield return 0;
+            yield return p;
+            previous = p;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

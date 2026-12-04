@@ -1,0 +1,71 @@
+@page "/cuenta/registrar"
+
+<PageTitle>Crear cuenta — WikiTerra</PageTitle>
+
+<div class="account">
+    <div class="account__card panel panel--pad">
+        <p class="eyebrow">tu progreso en todas partes</p>
+        <h1 class="account__title">Crear cuenta</h1>
+        <p class="account__lede">
+            Tu progreso anónimo de este navegador se suma a la cuenta al registrarte.
+        </p>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert--error account__error" role="alert" aria-live="assertive">
+                <Icon Name="alert" Size="18" />
+                <div>@ErrorMessage</div>
+            </div>
+        }
+
+        <form method="post" action="/auth/register" class="account__form">
+            <AntiforgeryToken />
+
+            <div class="field">
+                <label for="register-email">Email</label>
+                <input id="register-email" name="Email" type="email" class="input"
+                       autocomplete="email" required maxlength="256" />
+            </div>
+
+            <div class="field">
+                <label for="register-name">Nombre visible</label>
+                <input id="register-name" name="DisplayName" type="text" class="input"
+                       autocomplete="nickname" required maxlength="120" />
+            </div>
+
+            <div class="field">
+                <label for="register-password">Contraseña</label>
+                <input id="register-password" name="Password" type="password" class="input"
+                       autocomplete="new-password" required minlength="8" maxlength="128" />
+                <span class="account__hint">Mínimo 8 caracteres.</span>
+            </div>
+
+            <div class="field">
+                <label for="register-confirm">Repetir contraseña</label>
+                <input id="register-confirm" name="ConfirmPassword" type="password" class="input"
+                       autocomplete="new-password" required minlength="8" maxlength="128" />
+            </div>
+
+            <button type="submit" class="btn btn--emerald account__submit">
+                <Icon Name="check" Size="16" />
+                Crear cuenta
+            </button>
+        </form>
+
+        <p class="account__switch">
+            ¿Ya tenés cuenta?
+            <a href="/cuenta/ingresar">Ingresar</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private string ErrorMessage => Error switch
+    {
+        "exists" => "Ese email ya tiene una cuenta. Probá ingresando.",
+        "mismatch" => "Las contraseñas no coinciden.",
+        _ => "Revisá el email, el nombre y usá una contraseña de al menos 8 caracteres."
+    };
+}

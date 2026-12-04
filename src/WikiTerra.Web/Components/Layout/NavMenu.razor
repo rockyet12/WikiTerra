@@ -1,0 +1,72 @@
+﻿@* Navegación principal: barra superior (desktop) o panel móvil. *@
+@implements IDisposable
+@inject RewardsState Rewards
+
+<div class="nav-menu">
+    @foreach (var item in Items)
+    {
+        <NavLink class="@LinkClass(item)" href="@item.Href" Match="@item.Match" @onclick="HandleClick">
+            <Icon Name="@item.Icon" Size="16" StrokeWidth="1.7" />
+            <span>@item.Label</span>
+        </NavLink>
+    }
+
+    @if (Variant == "Mobile")
+    {
+        <AuthorizeView>
+            <Authorized>
+                <a class="nav-link nav-link--mobile nav-user" href="/perfil"
+                   title="Ver mi perfil" @onclick="HandleClick">
+                    <Icon Name="user" Size="16" StrokeWidth="1.7" />
+                    <span class="nav-user__text">
+                        <span class="nav-user__name">@context.User.Identity?.Name</span>
+                        @if (!string.IsNullOrWhiteSpace(Rewards.Title))
+                        {
+                            <span class="nav-user__title">@Rewards.Title</span>
+                        }
+                    </span>
+                </a>
+                <form method="post" action="/auth/logout" class="nav-auth__form nav-auth__form--mobile">
+                    <AntiforgeryToken />
+                    <button type="submit" class="nav-link nav-link--mobile nav-logout">
+                        <Icon Name="close" Size="16" StrokeWidth="1.7" />
+                        <span>Salir</span>
+                    </button>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <a class="nav-link nav-link--mobile" href="/cuenta/ingresar">
+                    <Icon Name="user" Size="16" StrokeWidth="1.7" />
+                    <span>Ingresar</span>
+                </a>
+            </NotAuthorized>
+        </AuthorizeView>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnNavigate { get; set; }
+    [Parameter] public string Variant { get; set; } = "Desktop";
+
+    private static readonly NavItem[] Items =
+    [
+        new("Inicio", "", "moon", NavLinkMatch.All),
+        new("Jefes", "jefes", "skull", NavLinkMatch.Prefix),
+        new("Ítems", "items", "sword", NavLinkMatch.Prefix),
+        new("Enemigos", "enemigos", "eye", NavLinkMatch.Prefix),
+        new("Calculadora", "calculadora", "bolt", NavLinkMatch.Prefix),
+        new("Progreso", "progreso", "list", NavLinkMatch.Prefix)
+    ];
+
+    private string LinkClass(NavItem item) => Variant == "Mobile" ? "nav-link nav-link--mobile" : "nav-link";
+
+    protected override void OnInitialized() => Rewards.Changed += HandleRewardsChanged;
+
+    private void HandleRewardsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Rewards.Changed -= HandleRewardsChanged;
+
+    private Task HandleClick() => OnNavigate.HasDelegate ? OnNavigate.InvokeAsync() : Task.CompletedTask;
+
+    private sealed record NavItem(string Label, string Href, string Icon, NavLinkMatch Match);
+}

@@ -1,0 +1,458 @@
+@page "/progreso"
+@using WikiTerra.Core.Domain
+@using WikiTerra.Web.Components.Shared
+@implements IAsyncDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject AuthenticationStateProvider Auth
+@inject RewardsState Rewards
+@rendermode InteractiveServer
+
+<PageTitle>Mi progreso — WikiTerra</PageTitle>
+
+<div class="page-head">
+    <div class="container">
+        <nav class="crumbs" aria-label="Ruta de navegación">
+            <a href="/">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Progreso</span>
+        </nav>
+        <div class="page-head__row">
+            <div>
+                <p class="eyebrow">tu partida, paso a paso</p>
+                <h1 class="page-head__title">Mi progreso</h1>
+                <p class="lede">
+                    Marca los jefes que ya has derrotado, apunta cuántas veces has muerto y guarda notas.
+                    @if (_isAuthenticated)
+                    {
+                        <text>Todo se guarda en tu cuenta.</text>
+                    }
+                    else
+                    {
+                        <text>Todo se guarda con un token anónimo en este navegador.</text>
+                    }
+                </p>
+                @if (!_isAuthenticated)
+                {
+                    <p class="page-head__hint">
+                        <a href="/cuenta/ingresar">Ingresá</a> o
+                        <a href="/cuenta/registrar">creá una cuenta</a> para conservar el progreso en todos tus dispositivos.
+                    </p>
+                }
+            </div>
+            <div class="page-head__meta">
+                @if (_isAuthenticated)
+                {
+                    <a class="btn btn--ghost btn--sm" href="/perfil">
+                        <Icon Name="user" Size="14" />
+                        Mi perfil
+                    </a>
+                }
+                <button type="button" class="btn btn--danger btn--sm" @onclick="ConfirmResetAsync"
+                        disabled="@(_busy || _board is null)">
+                    <Icon Name="reset" Size="14" />
+                    Reiniciar progreso
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="section section--tight" aria-busy="@_busy">
+    <div class="container">
+        @if (_loading)
+        {
+            <div class="progress-summary panel panel--pad" aria-hidden="true">
+                <Skeleton Lines="3" LineHeight="18" />
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <EmptyState Icon="alert" Title="No se pudo cargar tu progreso" Message="@_error">
+                <button type="button" class="btn btn--ghost btn--sm" @onclick="LoadAsync">Reintentar</button>
+            </EmptyState>
+        }
+        else
+        {
+            @if (_saveError is not null)
+            {
+                <div class="alert alert--error mb-2" role="alert">
+                    <Icon Name="alert" Size="18" />
+                    <div>
+                        <strong>No se pudo guardar.</strong> @_saveError
+                        <div class="btn-group mt-2">
+                            <button type="button" class="btn btn--ghost btn--sm" @onclick="() => _saveError = null">Descartar</button>
+                            <button type="button" class="btn btn--ghost btn--sm" @onclick="LoadAsync" disabled="@_busy">
+                                <Icon Name="reset" Size="13" />
+                                Recargar datos
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="progress-summary panel panel--pad">
+                <div class="progress-summary__head">
+                    <div>
+                        <p class="progress-summary__label">Jefes derrotados</p>
+                        <p class="progress-summary__value">
+                            <span class="mono">@_defeated</span>
+                            <span class="progress-summary__total">/ @_steps.Count</span>
+                        </p>
+                    </div>
+                    <div class="progress-summary__right">
+                        <span class="progress-summary__pct">@DisplayText.Percent(Ratio)</span>
+                        @if (_board is not null)
+                        {
+                            <span class="progress-summary__updated text-dim">
+                                Actualizado @DisplayText.Relative(_board.UpdatedAtUtc.ToUniversalTime())
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <div class="bar bar--emerald" role="progressbar"
+                     aria-valuemin="0" aria-valuemax="@_steps.Count" aria-valuenow="@_defeated"
+                     aria-label="Progreso de jefes derrotados">
+                    <div class="bar__fill" style="width:@(Ratio * 100)%"></div>
+                </div>
+
+                <div class="progress-summary__meta">
+                    <span><Icon Name="skull" Size="14" /> @_totalDeaths muertes registradas</span>
+                    @if (_token is not null && !_isAuthenticated)
+                    {
+                        <span class="text-dim">Token: <code>@ShortToken</code></span>
+                    }
+                    <button type="button" class="btn btn--ghost btn--sm" @onclick="LoadAsync" disabled="@_busy">
+                        <Icon Name="reset" Size="13" />
+                        Recargar
+                    </button>
+                </div>
+            </div>
+
+            @if (_rewards is not null)
+            {
+                <RewardPanel Summary="_rewards" IsAuthenticated="_isAuthenticated" />
+            }
+
+            @if (_resetWarning)
+            {
+                <div class="alert alert--error mt-2" role="alert">
+                    <Icon Name="alert" Size="18" />
+                    <div>
+                        <strong>¿Seguro?</strong> Se borrarán las marcas, muertes y notas de este navegador.
+                        <div class="btn-group mt-2">
+                            <button type="button" class="btn btn--danger btn--sm" @onclick="ResetAsync">Sí, borrar todo</button>
+                            <button type="button" class="btn btn--ghost btn--sm" @onclick="() => _resetWarning = false">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (_steps.Count == 0)
+            {
+                <div class="mt-3">
+                    <EmptyState Icon="list" Title="La progresión no está disponible"
+                                Message="No se pudo leer el orden canónico de jefes. Vuelve a cargar la página." />
+                </div>
+            }
+            else
+            {
+                <ol class="checklist mt-3">
+                    @for (var i = 0; i < _steps.Count; i++)
+                    {
+                        var step = _steps[i];
+                        var entry = EntryFor(step.Slug);
+                        var isDefeated = entry?.Defeated ?? false;
+
+                        <li class="checklist__item @(isDefeated ? "checklist__item--done" : null)">
+                            <div class="checklist__marker" aria-hidden="true">
+                                @if (isDefeated)
+                                {
+                                    <Icon Name="check" Size="15" />
+                                }
+                                else
+                                {
+                                    <span class="checklist__index">@(i + 1)</span>
+                                }
+                            </div>
+
+                            <div class="checklist__body">
+                                <div class="checklist__head">
+                                    <label class="checklist__label" for="@($"chk-{step.Slug}")">
+                                        <input id="@($"chk-{step.Slug}")" type="checkbox" class="checklist__checkbox"
+                                               checked="@isDefeated" disabled="@_busy"
+                                               @onchange="@(e => ToggleAsync(step.Slug, e))" />
+                                        <span class="checklist__name">@step.Name</span>
+                                    </label>
+                                    <span class="badge @DisplayText.TierClass(step.Tier)">@DisplayText.TierLabel(step.Tier)</span>
+                                </div>
+
+                                <div class="checklist__row">
+                                    <div class="checklist__deaths">
+                                        <label for="@($"deaths-{step.Slug}")" class="checklist__small">Muertes</label>
+                                        <input id="@($"deaths-{step.Slug}")" class="input input--tiny mono" type="number"
+                                               min="0" max="999" step="1" value="@(entry?.Deaths ?? 0)"
+                                               disabled="@_busy"
+                                               @onchange="@(e => SetDeathsAsync(step.Slug, e))" />
+                                    </div>
+
+                                    <div class="checklist__notes">
+                                        <label for="@($"notes-{step.Slug}")" class="checklist__small">Notas</label>
+                                        <input id="@($"notes-{step.Slug}")" class="input input--notes" type="text"
+                                               maxlength="280" placeholder="Build, arma, intentos…"
+                                               value="@(entry?.Notes ?? "")"
+                                               @onchange="@(e => SaveNotesAsync(step.Slug, e))" />
+                                    </div>
+
+                                    <a class="checklist__link" href="@($"/jefes/{Uri.EscapeDataString(step.Slug)}")">
+                                        Ficha
+                                        <Icon Name="chevron-right" Size="13" />
+                                    </a>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private List<StepRow> _steps = [];
+    private ProgressBoardDto? _board;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _resetWarning;
+    private string? _error;
+    private string? _saveError;
+    private string? _token;
+    private bool _isAuthenticated;
+    private RewardSummaryDto? _rewards;
+
+    private int _defeated;
+    private int _totalDeaths;
+
+    private double Ratio => _steps.Count == 0 ? 0 : _defeated / (double)_steps.Count;
+
+    private string ShortToken => _token is null ? "—" : _token[..Math.Min(8, _token.Length)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _steps = Progression.Slugs
+            .Select(slug => new StepRow(slug, TitleFromSlug(slug), "PreHardmode"))
+            .ToList();
+
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("refreshAnimations");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private static string TitleFromSlug(string slug) =>
+        string.Join(' ', slug.Split('-').Select(word =>
+            word.Length <= 3 && word is "of" or "the" ? word : char.ToUpperInvariant(word[0]) + word[1..]));
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        _saveError = null;
+
+        var progress = Services.TryGet<IProgressService>();
+        var bosses = Services.TryGet<IBossRepository>();
+
+        if (progress is null)
+        {
+            _error = "El servicio de progreso todavía no está disponible. La base puede estar importándose.";
+            _loading = false;
+            return;
+        }
+
+        try
+        {
+            _isAuthenticated = await ProgressOwner.IsAuthenticatedAsync(Auth);
+            _token ??= await ProgressOwner.ResolveTokenAsync(Auth, JS);
+            if (string.IsNullOrWhiteSpace(_token))
+            {
+                _error = _isAuthenticated
+                    ? "No se pudo identificar tu cuenta."
+                    : "El navegador no permite cookies, así que no se puede guardar el progreso.";
+                _loading = false;
+                return;
+            }
+
+            // Enriquecer nombres y tiers desde el repositorio de jefes cuando exista.
+            if (bosses is not null)
+            {
+                try
+                {
+                    var summaries = await bosses.GetSummariesAsync();
+                    var bySlug = summaries.ToDictionary(s => s.Slug, s => s, StringComparer.OrdinalIgnoreCase);
+                    _steps = Progression.Slugs
+                        .Select(slug => bySlug.TryGetValue(slug, out var boss)
+                            ? new StepRow(slug, boss.Name, boss.Tier)
+                            : new StepRow(slug, TitleFromSlug(slug), "PreHardmode"))
+                        .ToList();
+                }
+                catch (Exception)
+                {
+                    // Sin datos de jefes, el checklist sigue operativo con nombres derivados del slug.
+                }
+            }
+
+            _board = await progress.GetOrCreateAsync(_token);
+            RecomputeTotals();
+            await RefreshRewardsAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = "No se pudo cargar el progreso: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void RecomputeTotals()
+    {
+        var entries = _board?.Entries ?? [];
+        _defeated = _steps.Count(s => entries.Any(e =>
+            string.Equals(e.BossSlug, s.Slug, StringComparison.OrdinalIgnoreCase) && e.Defeated));
+        _totalDeaths = entries.Sum(e => e.Deaths ?? 0);
+    }
+
+    private ProgressEntryDto? EntryFor(string slug) =>
+        _board?.Entries.FirstOrDefault(e => string.Equals(e.BossSlug, slug, StringComparison.OrdinalIgnoreCase));
+
+    private async Task RefreshRewardsAsync()
+    {
+        Rewards.Invalidate();
+        await Rewards.EnsureLoadedAsync();
+        _rewards = Rewards.Summary;
+    }
+
+    private async Task ToggleAsync(string slug, ChangeEventArgs e)
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _token is null) return;
+
+        var defeated = e.Value is bool b && b;
+        var entry = EntryFor(slug);
+
+        _busy = true;
+        try
+        {
+            _board = await progress.SetBossAsync(_token, slug, defeated, entry?.Deaths, entry?.Notes);
+            _saveError = null;
+            RecomputeTotals();
+            await RefreshRewardsAsync();
+        }
+        catch (Exception)
+        {
+            _saveError = "No se pudo guardar el cambio.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SetDeathsAsync(string slug, ChangeEventArgs e)
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _token is null) return;
+
+        var deaths = int.TryParse(e.Value?.ToString(), out var value) ? Math.Clamp(value, 0, 999) : 0;
+
+        _busy = true;
+        try
+        {
+            _board = await progress.SetDeathsAsync(_token, slug, deaths);
+            _saveError = null;
+            RecomputeTotals();
+            await RefreshRewardsAsync();
+        }
+        catch (Exception)
+        {
+            _saveError = "No se pudieron guardar las muertes.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveNotesAsync(string slug, ChangeEventArgs e)
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _token is null) return;
+
+        var notes = e.Value?.ToString();
+        var entry = EntryFor(slug);
+        if (string.Equals(entry?.Notes ?? "", notes ?? "", StringComparison.Ordinal)) return;
+
+        _busy = true;
+        try
+        {
+            _board = await progress.SetBossAsync(_token, slug, entry?.Defeated ?? false, entry?.Deaths, notes);
+            _saveError = null;
+            RecomputeTotals();
+            await RefreshRewardsAsync();
+        }
+        catch (Exception)
+        {
+            _saveError = "No se pudieron guardar las notas.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task ConfirmResetAsync()
+    {
+        _resetWarning = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task ResetAsync()
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _token is null) return;
+
+        _busy = true;
+        _resetWarning = false;
+        try
+        {
+            _board = await progress.ResetAsync(_token);
+            _saveError = null;
+            RecomputeTotals();
+            await RefreshRewardsAsync();
+        }
+        catch (Exception)
+        {
+            _saveError = "No se pudo reiniciar el progreso.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private sealed record StepRow(string Slug, string Name, string Tier);
+}

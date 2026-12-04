@@ -1,0 +1,260 @@
+@page "/perfil"
+@using WikiTerra.Core.Domain
+@inject AuthenticationStateProvider Auth
+@inject IServiceProvider Services
+@inject RewardsState Rewards
+@rendermode InteractiveServer
+
+<PageTitle>Mi perfil — WikiTerra</PageTitle>
+
+<div class="page-head">
+    <div class="container">
+        <nav class="crumbs" aria-label="Ruta de navegación">
+            <a href="/">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Mi perfil</span>
+        </nav>
+        <div class="page-head__row">
+            <div>
+                <p class="eyebrow">tu cuenta</p>
+                <h1 class="page-head__title">Mi perfil</h1>
+                <p class="lede">Tu progreso, tu rango y tus insignias en un solo lugar.</p>
+            </div>
+            @if (_authenticated && !_loading)
+            {
+                <div class="page-head__meta">
+                    <a class="btn btn--ghost btn--sm" href="/progreso">
+                        <Icon Name="list" Size="14" />
+                        Editar progreso
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<section class="section section--tight" aria-busy="@_loading">
+    <div class="container">
+        @if (_loading)
+        {
+            <div class="panel panel--pad">
+                <Skeleton Lines="7" LineHeight="18" />
+            </div>
+        }
+        else if (!_authenticated)
+        {
+            <EmptyState Icon="user" Title="Ingresá para ver tu perfil"
+                        Message="El progreso y las insignias se guardan en tu cuenta, y te siguen a cualquier dispositivo.">
+                <div class="btn-group">
+                    <a class="btn btn--gold" href="/cuenta/ingresar">Ingresar</a>
+                    <a class="btn btn--ghost" href="/cuenta/registrar">Crear cuenta</a>
+                </div>
+            </EmptyState>
+        }
+        else if (_error is not null)
+        {
+            <div class="alert alert--error" role="alert">
+                <Icon Name="alert" Size="18" />
+                <div>
+                    <strong>No se pudo cargar tu perfil.</strong> @_error
+                    <div class="btn-group mt-2">
+                        <button type="button" class="btn btn--ghost btn--sm" @onclick="ReloadAsync">Reintentar</button>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="profile-hero panel panel--pad">
+                <div class="profile-hero__avatar" aria-hidden="true">@Initial</div>
+                <div class="profile-hero__id">
+                    <p class="eyebrow">jugador</p>
+                    <h2 class="profile-hero__name">@DisplayName</h2>
+                    @if (!string.IsNullOrWhiteSpace(Email))
+                    {
+                        <p class="profile-hero__email">@Email</p>
+                    }
+                    <span class="profile-hero__rank">
+                        <Icon Name="trophy" Size="14" />
+                        @(Title ?? "Sin rango todavía")
+                    </span>
+                </div>
+                <div class="profile-hero__actions">
+                    <a class="btn btn--gold" href="/progreso">
+                        <Icon Name="list" Size="15" />
+                        Editar progreso
+                    </a>
+                    <form method="post" action="/auth/logout" class="profile-hero__logout">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn--ghost">
+                            <Icon Name="close" Size="14" />
+                            Salir
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="profile-stats">
+                <article class="profile-stat panel panel--pad">
+                    <p class="eyebrow">jefes derrotados</p>
+                    <p class="profile-stat__value">@Defeated <span>/ @Total</span></p>
+                </article>
+                <article class="profile-stat panel panel--pad">
+                    <p class="eyebrow">progreso</p>
+                    <p class="profile-stat__value">@PercentLabel</p>
+                </article>
+                <article class="profile-stat panel panel--pad">
+                    <p class="eyebrow">muertes registradas</p>
+                    <p class="profile-stat__value">@Deaths</p>
+                </article>
+                <article class="profile-stat panel panel--pad">
+                    <p class="eyebrow">estado</p>
+                    <p class="profile-stat__value profile-stat__value--small @(Completed ? "profile-stat__value--done" : null)">
+                        @(Completed ? "Completado" : "En curso")
+                    </p>
+                </article>
+            </div>
+
+            <div class="profile-progress panel panel--pad">
+                <div class="section-head profile-progress__head">
+                    <div>
+                        <p class="eyebrow">avance</p>
+                        <h2>Progreso por fase</h2>
+                    </div>
+                    <span class="profile-progress__updated">Actualizado @UpdatedLabel</span>
+                </div>
+
+                @foreach (var phase in Phases)
+                {
+                    <div class="profile-phase">
+                        <div class="profile-phase__head">
+                            <span>@phase.Label</span>
+                            <span class="mono"><strong>@phase.Count</strong> / @phase.Target</span>
+                        </div>
+                        <div class="bar bar--emerald" role="progressbar"
+                             aria-valuemin="0" aria-valuemax="@phase.Target" aria-valuenow="@phase.Count"
+                             aria-label="@($"{phase.Label}: {phase.Count} de {phase.Target}")">
+                            <div class="bar__fill" style="width: calc(@phase.Count * 100% / @phase.Target)"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @if (_summary is not null)
+            {
+                <RewardPanel Summary="_summary" IsAuthenticated="true" />
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private bool _loading = true;
+    private bool _authenticated;
+    private string? _error;
+    private string? _userName;
+    private string? _userEmail;
+    private ProgressBoardDto? _board;
+    private RewardSummaryDto? _summary;
+    private HashSet<string> _defeated = new(StringComparer.OrdinalIgnoreCase);
+
+    private string DisplayName => _userName ?? "Jugador";
+    private string Email => _userEmail ?? "";
+    private string Initial => string.IsNullOrWhiteSpace(DisplayName)
+        ? "·"
+        : DisplayName.Trim()[..1].ToUpperInvariant();
+
+    private int Total => _summary?.Total ?? Progression.Slugs.Count;
+    private int Defeated => _summary?.Defeated ?? _defeated.Count(s => Progression.IndexOf(s) != int.MaxValue);
+    private int Deaths => _summary?.TotalDeaths
+        ?? _board?.Entries.Where(e => _defeated.Contains(e.BossSlug)).Sum(e => e.Deaths ?? 0)
+        ?? 0;
+    private bool Completed => Defeated >= Total;
+    private string PercentLabel => DisplayText.Percent(Total == 0 ? 0 : Defeated / (double)Total);
+    private string? Title => _summary?.Title;
+
+    private DateTime? UpdatedAt => _summary?.UpdatedAtUtc ?? _board?.UpdatedAtUtc;
+    private string UpdatedLabel => UpdatedAt is DateTime updated
+        ? DisplayText.Relative(updated.ToUniversalTime())
+        : "—";
+
+    private int PreCount => Progression.Slugs.Take(8).Count(_defeated.Contains);
+    private int HardCount => Progression.Slugs.Skip(8).Take(9).Count(_defeated.Contains);
+    private int PostCount => Progression.Slugs.Skip(17).Count(_defeated.Contains);
+
+    private IEnumerable<(string Label, int Count, int Target)> Phases =>
+    [
+        ("Pre-Modo Difícil", PreCount, 8),
+        ("Modo Difícil", HardCount, 9),
+        ("Post-Moon Lord", PostCount, 1)
+    ];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var state = await Auth.GetAuthenticationStateAsync();
+            _authenticated = state.User.Identity?.IsAuthenticated == true;
+            if (!_authenticated) return;
+
+            _userName = state.User.FindFirstValue(ClaimTypes.Name);
+            _userEmail = state.User.FindFirstValue(ClaimTypes.Email);
+
+            var identifier = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!int.TryParse(identifier, out var userId))
+            {
+                _error = "No se pudo identificar tu cuenta.";
+                return;
+            }
+
+            var users = Services.TryGet<IUserService>();
+            if (users is not null)
+            {
+                var account = await users.GetByIdAsync(userId);
+                if (account is not null)
+                {
+                    _userName = account.DisplayName;
+                    _userEmail = account.Email;
+                }
+            }
+
+            var progress = Services.TryGet<IProgressService>();
+            if (progress is not null)
+            {
+                _board = await progress.GetOrCreateAsync($"user:{userId}");
+                _defeated = _board.Entries
+                    .Where(e => e.Defeated)
+                    .Select(e => e.BossSlug)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+
+            await Rewards.EnsureLoadedAsync();
+            _summary = Rewards.Summary;
+
+            if (_summary is null)
+            {
+                var achievements = Services.TryGet<IAchievementService>();
+                if (achievements is not null)
+                    _summary = await achievements.EvaluateAsync($"user:{userId}");
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = "No se pudo cargar tu perfil: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

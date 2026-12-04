@@ -1,0 +1,51 @@
+﻿@page "/Error"
+@using System.Diagnostics
+@using WikiTerra.Web.Components.Shared
+
+<PageTitle>Error — WikiTerra</PageTitle>
+
+<div class="errorpage">
+    <div class="container errorpage__inner">
+        <p class="errorpage__code" aria-hidden="true">FALLA</p>
+
+        <h1 class="errorpage__title">Algo se rompió en la mazmorra</h1>
+        <p class="errorpage__text">
+            Se produjo un error inesperado al generar esta página. Vuelve al inicio y prueba otra vez;
+            si persiste, recarga en unos minutos.
+        </p>
+
+        @if (ShowRequestId)
+        {
+            <p class="errorpage__id">
+                Identificador de la petición: <code>@RequestId</code>
+            </p>
+        }
+
+        <div class="errorpage__actions">
+            <a class="btn btn--gold" href="/">
+                <Icon Name="moon" Size="17" />
+                Volver al inicio
+            </a>
+            <button type="button" class="btn btn--ghost" @onclick="ReloadAsync">
+                <Icon Name="reset" Size="16" />
+                Recargar
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+
+    private void ReloadAsync() => JS.InvokeVoidAsync("location.reload");
+
+    [Microsoft.AspNetCore.Components.Inject]
+    private IJSRuntime JS { get; set; } = default!;
+}

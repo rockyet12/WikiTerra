@@ -1,0 +1,54 @@
+@using WikiTerra.Web.Components.Shared
+
+<a class="boss-card" href="@Href" data-tilt="5" data-reveal data-reveal-delay="@RevealDelay">
+    <div class="boss-card__media">
+        @if (ShowProgressBadge && ProgressionIndex is not null)
+        {
+            <span class="boss-card__order" aria-label="@($"Posición {ProgressionIndex} en la progresión")">
+                #@ProgressionIndex
+            </span>
+        }
+        <span class="badge @DisplayText.TierClass(Tier) boss-card__tier">@DisplayText.TierLabel(Tier)</span>
+        <img class="boss-card__img" src="@ImageSrc" alt="@($"Imagen de {Name}")" loading="lazy" decoding="async"
+             onerror="this.onerror=null;this.src='@MediaUrl.BossPlaceholder';" />
+        <span class="boss-card__glow" aria-hidden="true"></span>
+    </div>
+
+    <div class="boss-card__body">
+        <h3 class="boss-card__name">@Name</h3>
+        <p class="boss-card__env">
+            <Icon Name="map" Size="13" />
+            <span>@(string.IsNullOrWhiteSpace(Environment) ? "Entorno desconocido" : Environment)</span>
+        </p>
+
+        <dl class="boss-card__stats">
+            <div class="boss-card__stat">
+                <dt><Icon Name="heart" Size="13" /> Vida</dt>
+                <dd class="mono tabular">@DisplayText.Number(Summary.LifeFor(Difficulty))</dd>
+            </div>
+            <div class="boss-card__stat">
+                <dt><Icon Name="swords" Size="13" /> Daño</dt>
+                <dd class="mono tabular">@DisplayText.Number(Summary.DamageFor(Difficulty))</dd>
+            </div>
+        </dl>
+
+        <span class="boss-card__cta">
+            Ver ficha
+            <Icon Name="arrow-right" Size="14" />
+        </span>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public BossSummaryDto Summary { get; set; } = default!;
+    [Parameter] public GameDifficulty Difficulty { get; set; } = GameDifficulty.Classic;
+    [Parameter] public int? ProgressionIndex { get; set; }
+    [Parameter] public bool ShowProgressBadge { get; set; } = true;
+    [Parameter] public int RevealDelay { get; set; }
+
+    private string Name => Summary.Name;
+    private string? Tier => Summary.Tier;
+    private string? Environment => Summary.Environment;
+    private string ImageSrc => MediaUrl.For(Summary.ImageFile);
+    private string Href => $"/jefes/{Uri.EscapeDataString(Summary.Slug)}";
+}

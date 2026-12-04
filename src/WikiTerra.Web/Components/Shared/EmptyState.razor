@@ -1,0 +1,24 @@
+@* Estado vacío / sin resultados, con icono, mensaje y acción opcional. *@
+
+<div class="empty @Class" role="status">
+    <div class="empty__icon">
+        <Icon Name="@Icon" Size="40" StrokeWidth="1.2" />
+    </div>
+    <h3 class="empty__title">@Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Message))
+    {
+        <p class="empty__msg">@Message</p>
+    }
+    @if (ChildContent is not null)
+    {
+        <div class="empty__actions">@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "search";
+    [Parameter, EditorRequired] public string Title { get; set; } = "Sin resultados";
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

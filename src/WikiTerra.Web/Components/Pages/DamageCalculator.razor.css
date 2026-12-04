@@ -1,0 +1,185 @@
+.calc {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: 1fr;
+    align-items: start;
+}
+
+@media (min-width: 980px) {
+    .calc { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+}
+
+.calc__grid {
+    display: grid;
+    gap: 1.1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.calc__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+}
+
+.chip--active {
+    border-color: var(--gold-deep);
+    background: rgba(232, 176, 75, 0.14);
+    color: var(--gold);
+}
+
+.calc__chips .chip {
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.calc__note {
+    margin: 0.6rem 0 0;
+    font-size: 0.76rem;
+    color: var(--text-dim);
+}
+
+/* ---------- Resultados ---------- */
+.calc__results {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    align-content: start;
+}
+
+.result {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%), var(--bg-2);
+    box-shadow: var(--shadow-1);
+    position: relative;
+    overflow: hidden;
+}
+
+.result--primary {
+    grid-column: 1 / -1;
+    border-color: rgba(232, 176, 75, 0.5);
+    background:
+        radial-gradient(120% 120% at 100% 0%, rgba(232, 176, 75, 0.18), transparent 60%),
+        linear-gradient(180deg, #2b211a, #1d1714);
+    box-shadow: var(--glow-gold);
+}
+
+.result--wide { grid-column: 1 / -1; }
+
+.result__label {
+    font-family: var(--font-pixel-soft);
+    font-size: 0.64rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.result__value {
+    font-family: var(--font-mono-pixel);
+    font-size: clamp(2.4rem, 7vw, 3.4rem);
+    line-height: 1;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+.result__value--sm { font-size: clamp(1.6rem, 4vw, 2.1rem); color: var(--text); }
+
+.result__hint {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+/* ---------- Rango ---------- */
+.result__range {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0.5rem 0;
+}
+
+.result__bound {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    flex: 1 1 110px;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--bg-1);
+}
+
+.result__bound-label {
+    font-family: var(--font-pixel-soft);
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.result__bound-value {
+    font-size: 1.35rem;
+    line-height: 1.1;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.result__bound:first-child .result__bound-value { color: var(--emerald); }
+.result__bound:last-child .result__bound-value { color: #e88b80; }
+
+.result__bound-sub { font-size: 0.72rem; color: var(--text-dim); }
+
+.result__arrow { color: var(--border-strong); flex: none; }
+
+/* ---------- Slider de la tabla ---------- */
+.calc__slider {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: min(100%, 240px);
+}
+
+.calc__slider .range { min-width: 200px; }
+
+/* ---------- Fila activa de la tabla ---------- */
+::deep tbody tr.row--active {
+    background: rgba(232, 176, 75, 0.09);
+}
+
+::deep tbody tr.row--active th {
+    color: var(--gold);
+    font-weight: 700;
+}
+
+::deep tbody tr.row--active td {
+    color: var(--text);
+}
+
+@media (max-width: 640px) {
+    .result__range { gap: 0.6rem; }
+    .result__arrow { display: none; }
+}
+
+/* ---------- Tabla comparativa ---------- */
+.calc-table { min-width: 0; }
+
+@media (max-width: 900px) {
+    .calc-table__wide { display: none; }
+}
+
+@media (max-width: 680px) {
+    .calc-table__extra { display: none; }
+    .calc-table th, .calc-table td { padding: 0.5rem 0.6rem; }
+    .calc-table thead th { font-size: 0.62rem; letter-spacing: 0.08em; }
+}
+
+@media (max-width: 380px) {
+    .calc-table th, .calc-table td { padding: 0.45rem; font-size: 0.82rem; }
+}

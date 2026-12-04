@@ -1,0 +1,106 @@
+.notfound,
+.errorpage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: min(78vh, 720px);
+    padding-block: clamp(2.5rem, 8vw, 5rem);
+    overflow: hidden;
+    background:
+        radial-gradient(620px 380px at 50% 0%, rgba(232, 176, 75, 0.12), transparent 65%),
+        radial-gradient(520px 320px at 20% 100%, rgba(87, 201, 139, 0.08), transparent 70%),
+        linear-gradient(180deg, #191311, var(--bg-0));
+}
+
+.notfound::before,
+.errorpage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 84px),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 84px);
+    pointer-events: none;
+    mask-image: radial-gradient(circle at 50% 50%, black, transparent 72%);
+}
+
+.notfound__inner,
+.errorpage__inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 620px;
+}
+
+.notfound__code,
+.errorpage__code {
+    margin: 0 0 1rem;
+    font-family: var(--font-pixel);
+    font-size: clamp(2.2rem, 9vw, 4.4rem);
+    color: transparent;
+    background: linear-gradient(180deg, #fbe1a4, var(--gold) 50%, #8e6320);
+    -webkit-background-clip: text;
+    background-clip: text;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    filter: drop-shadow(0 3px 0 rgba(90, 58, 15, 0.85));
+}
+
+.notfound__title,
+.errorpage__title {
+    font-family: var(--font-pixel-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: clamp(1.05rem, 2.8vw, 1.5rem);
+    margin: 0 0 0.85rem;
+    color: var(--text);
+}
+
+.notfound__text,
+.errorpage__text {
+    color: var(--text-muted);
+    max-width: 48ch;
+    margin: 0 0 1.75rem;
+    line-height: 1.7;
+}
+
+.notfound__actions,
+.errorpage__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    justify-content: center;
+}
+
+.notfound__links,
+.errorpage__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.2rem;
+    justify-content: center;
+    margin-top: 2.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border-soft);
+    width: 100%;
+    max-width: 460px;
+}
+
+.notfound__links a {
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    border-bottom: 1px solid transparent;
+    padding-bottom: 2px;
+}
+
+.notfound__links a:hover { color: var(--gold); border-bottom-color: var(--gold-deep); }
+
+.errorpage__id {
+    margin: 0 0 1.5rem;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+}
+
+.errorpage__code { font-size: clamp(1.5rem, 6vw, 2.8rem); }

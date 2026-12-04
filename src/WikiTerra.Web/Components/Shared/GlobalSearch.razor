@@ -1,0 +1,523 @@
+@using WikiTerra.Core.Primitives
+@implements IAsyncDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<div class="gs @(Open ? "gs--open" : null)" hidden="@(!Open)">
+    <div class="gs__backdrop" @onclick="CloseAsync" aria-hidden="true"></div>
+
+    <div id="gs-dialog" class="gs__dialog" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+        <h2 id="gs-title" class="sr-only">Buscador global de WikiTerra</h2>
+
+        <div class="gs__search">
+            <Icon Name="search" Size="20" />
+            <input id="gs-input" class="gs__input" type="text" role="combobox"
+                   aria-expanded="@(OptionCount > 0 ? "true" : "false")"
+                   aria-controls="@(OptionCount > 0 ? "gs-listbox" : null)"
+                   aria-autocomplete="list"
+                   aria-activedescendant="@ActiveDescendant"
+                   aria-label="Buscar jefes, ítems y enemigos"
+                   placeholder="Busca un jefe, ítem o enemigo…"
+                   autocomplete="off" spellcheck="false"
+                   value="@Query" @oninput="OnQueryChangedAsync" @onkeydown="HandleKeyDownAsync" />
+            @if (Busy)
+            {
+                <span class="gs__spinner" aria-hidden="true"></span>
+            }
+            <button type="button" class="gs__close" @onclick="CloseAsync" aria-label="Cerrar buscador">
+                <kbd>Esc</kbd>
+            </button>
+        </div>
+
+        <p class="sr-only" role="status" aria-live="polite">@LiveStatus</p>
+
+        <div class="gs__body">
+            @if (string.IsNullOrWhiteSpace(Query))
+            {
+                <div class="gs__section" role="group">
+                    <p class="gs__heading">Sugerencias</p>
+                    @if (Suggestions.Count == 0)
+                    {
+                        <p class="gs__empty">Escribe para buscar entre jefes, ítems y enemigos.</p>
+                    }
+                    else
+                    {
+                        <div id="gs-listbox" role="listbox" aria-label="Sugerencias">
+                        @for (var i = 0; i < Suggestions.Count; i++)
+                        {
+                            var term = Suggestions[i];
+                            var active = !HasResults && i == ActiveIndex;
+                            <button type="button" class="gs__row @(active ? "gs__row--active" : null)"
+                                    id="@($"gs-sug-{i}")" tabindex="-1" role="option"
+                                    aria-selected="@(active ? "true" : "false")"
+                                    @onmouseenter="() => ActiveIndex = i"
+                                    @onclick="() => SubmitQueryAsync(term)">
+                                <Icon Name="search" Size="14" />
+                                <span>@term</span>
+                            </button>
+                        }
+                        </div>
+                    }
+                </div>
+
+                <div class="gs__section" role="group">
+                    <p class="gs__heading">Ir a</p>
+                    <div class="gs__chips">
+                        <a class="gs__chip" href="/jefes" @onclick="CloseAsync">Jefes</a>
+                        <a class="gs__chip" href="/items" @onclick="CloseAsync">Ítems</a>
+                        <a class="gs__chip" href="/enemigos" @onclick="CloseAsync">Enemigos</a>
+                        <a class="gs__chip" href="/calculadora" @onclick="CloseAsync">Calculadora</a>
+                        <a class="gs__chip" href="/progreso" @onclick="CloseAsync">Progreso</a>
+                    </div>
+                </div>
+            }
+            else if (SearchUnavailable)
+            {
+                <div class="gs__section" role="group">
+                    <div class="alert alert--warn">
+                        <Icon Name="alert" Size="16" />
+                        <div>
+                            El buscador no está disponible todavía: la base de datos puede estar importándose.
+                            Mientras tanto puedes navegar con los atajos de abajo.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="gs__section" role="group">
+                    <p class="gs__heading">Ir a</p>
+                    <div class="gs__chips">
+                        <a class="gs__chip" href="/jefes" @onclick="CloseAsync">Jefes</a>
+                        <a class="gs__chip" href="/items" @onclick="CloseAsync">Ítems</a>
+                        <a class="gs__chip" href="/enemigos" @onclick="CloseAsync">Enemigos</a>
+                        <a class="gs__chip" href="/calculadora" @onclick="CloseAsync">Calculadora</a>
+                        <a class="gs__chip" href="/progreso" @onclick="CloseAsync">Progreso</a>
+                    </div>
+                </div>
+            }
+            else if (Busy && hits.Count == 0)
+            {
+                <div class="gs__section" role="group">
+                    @for (var i = 0; i < 5; i++)
+                    {
+                        <div class="gs__row gs__row--skeleton">
+                            <div class="sk" style="width:36px;height:36px;border-radius:8px"></div>
+                            <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+                                <div class="sk" style="height:11px;width:45%"></div>
+                                <div class="sk" style="height:9px;width:26%"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (hits.Count == 0 && Suggestions.Count > 0)
+            {
+                <div class="gs__section" role="group">
+                    <p class="gs__heading">Quizá buscabas</p>
+                    <div id="gs-listbox" role="listbox" aria-label="Sugerencias">
+                    @for (var i = 0; i < Suggestions.Count; i++)
+                    {
+                        var term = Suggestions[i];
+                        var active = i == ActiveIndex;
+                        <button type="button" class="gs__row @(active ? "gs__row--active" : null)"
+                                id="@($"gs-sug-{i}")" tabindex="-1" role="option"
+                                aria-selected="@(active ? "true" : "false")"
+                                @onmouseenter="() => ActiveIndex = i"
+                                @onclick="() => SubmitQueryAsync(term)">
+                            <Icon Name="search" Size="14" />
+                            <span>@term</span>
+                        </button>
+                    }
+                    </div>
+                    <p class="gs__hint">Aún no hay coincidencias exactas para «@Query».</p>
+                </div>
+            }
+            else if (hits.Count == 0)
+            {
+                <div class="gs__section" role="group">
+                    <p class="gs__empty">Sin resultados para «@Query».</p>
+                    <p class="gs__hint">Prueba con el nombre oficial en inglés: Eye of Cthulhu, Zenith, Terra Blade…</p>
+                </div>
+            }
+            else
+            {
+                <div id="gs-listbox" role="listbox" aria-label="Resultados de búsqueda">
+                @foreach (var group in GroupedHits())
+                {
+                    <div class="gs__section" role="group">
+                        <p class="gs__heading">
+                            @GroupLabel(group.Key)
+                            <span class="gs__count">@group.Value.Count</span>
+                        </p>
+                        @foreach (var hit in group.Value)
+                        {
+                            var index = hits.IndexOf(hit);
+                            var active = index == ActiveIndex;
+                            <button type="button" class="gs__row @(active ? "gs__row--active" : null)"
+                                    id="@($"gs-opt-{index}")"
+                                    role="option" aria-selected="@(active ? "true" : "false")"
+                                    tabindex="-1"
+                                    @onmouseenter="() => ActiveIndex = index"
+                                    @onclick="() => NavigateAsync(hit)">
+                                <span class="gs__thumb">
+                                    <img src="@MediaUrl.For(hit.ImageFile, FallbackFor(hit.Kind))" alt="" loading="lazy" />
+                                </span>
+                                <span class="gs__text">
+                                    <span class="gs__title">@hit.Title</span>
+                                    @if (!string.IsNullOrWhiteSpace(hit.Subtitle))
+                                    {
+                                        <span class="gs__subtitle">@hit.Subtitle</span>
+                                    }
+                                </span>
+                                <Icon Name="chevron-right" Size="15" />
+                            </button>
+                        }
+                    </div>
+                }
+                </div>
+            }
+        </div>
+
+        <div class="gs__footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+            <span><kbd>Enter</kbd> abrir</span>
+            <span><kbd>Esc</kbd> cerrar</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private string Query { get; set; } = "";
+    private string lastQuery = "";
+    private bool Busy;
+    private List<SearchHitDto> hits = [];
+    private List<string> Suggestions { get; set; } = [];
+    private int ActiveIndex = -1;
+    private bool SearchUnavailable;
+
+    private DotNetObjectReference<GlobalSearch>? selfRef;
+    private IJSObjectReference? module;
+    private CancellationTokenSource? cts;
+    private bool wasOpen;
+    private bool focusPending;
+    private bool overlayOpen;
+
+    private bool HasResults => hits.Count > 0;
+
+    /// <summary>Opciones navegables con el teclado: coincidencias, o sugerencias mientras no hay ninguna.</summary>
+    private int OptionCount => HasResults ? hits.Count : Suggestions.Count;
+
+    private string LiveStatus => Busy
+        ? "Buscando…"
+        : SearchUnavailable
+            ? "Buscador no disponible"
+            : HasResults
+                ? DisplayText.Plural(hits.Count, "resultado", "resultados")
+                : string.IsNullOrWhiteSpace(Query) ? "" : "Sin resultados";
+
+    private string? ActiveDescendant =>
+        ActiveIndex < 0 ? null
+        : HasResults && ActiveIndex < hits.Count ? $"gs-opt-{ActiveIndex}"
+        : !HasResults && ActiveIndex < Suggestions.Count ? $"gs-sug-{ActiveIndex}"
+        : null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                selfRef ??= DotNetObjectReference.Create(this);
+                module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/search.js");
+                await module.InvokeVoidAsync("registerSearchShortcut", selfRef, "buscador-global");
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+
+        await SyncOverlayAsync();
+
+        if (!focusPending) return;
+        focusPending = false;
+        await FocusInputAsync();
+    }
+
+    private async Task SyncOverlayAsync()
+    {
+        if (Open == overlayOpen) return;
+
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/search.js");
+            if (Open)
+            {
+                overlayOpen = await module.InvokeAsync<bool>("openOverlay", "gs-dialog");
+            }
+            else
+            {
+                overlayOpen = false;
+                await module.InvokeVoidAsync("closeOverlay", true);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Open == wasOpen) return;
+        wasOpen = Open;
+
+        if (!Open)
+        {
+            Reset();
+            return;
+        }
+
+        focusPending = true;
+    }
+
+    private async Task FocusInputAsync()
+    {
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/search.js");
+            await module.InvokeVoidAsync("focusSearchInput", "gs-input");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+
+    [JSInvokable]
+    public async Task ToggleFromShortcut()
+    {
+        await OpenChanged.InvokeAsync(!Open);
+    }
+
+    [JSInvokable]
+    public async Task CloseFromShortcut()
+    {
+        if (!Open) return;
+        await OpenChanged.InvokeAsync(false);
+    }
+
+    private void Reset()
+    {
+        Query = "";
+        lastQuery = "";
+        hits = [];
+        Suggestions = [];
+        ActiveIndex = -1;
+        Busy = false;
+        SearchUnavailable = false;
+    }
+
+    private async Task RunSearchAsync()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        var source = new CancellationTokenSource();
+        cts = source;
+        var token = source.Token;
+
+        var term = (Query ?? "").Trim();
+        if (term.Length == 0)
+        {
+            hits = [];
+            Suggestions = [];
+            ActiveIndex = -1;
+            Busy = false;
+            SearchUnavailable = false;
+            return;
+        }
+
+        Busy = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(160, token);
+
+            var search = Services.TryGet<ISearchService>();
+            if (search is null)
+            {
+                hits = [];
+                Suggestions = [];
+                ActiveIndex = -1;
+                SearchUnavailable = true;
+                Busy = false;
+                StateHasChanged();
+                return;
+            }
+
+            var found = await search.SearchAsync(term, null, 18, token);
+            var suggestions = await search.SuggestAsync(term, 6, token);
+            if (token.IsCancellationRequested) return;
+
+            SearchUnavailable = false;
+            hits = found?.ToList() ?? [];
+            Suggestions = suggestions?.ToList() ?? [];
+            ActiveIndex = hits.Count > 0 || Suggestions.Count > 0 ? 0 : -1;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            hits = [];
+            Suggestions = [];
+            ActiveIndex = -1;
+            SearchUnavailable = true;
+        }
+
+        Busy = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                if (OptionCount > 0)
+                {
+                    ActiveIndex = ActiveIndex < 0 ? 0 : (ActiveIndex + 1) % OptionCount;
+                    await ScrollActiveIntoViewAsync();
+                    StateHasChanged();
+                }
+                break;
+
+            case "ArrowUp":
+                if (OptionCount > 0)
+                {
+                    ActiveIndex = ActiveIndex <= 0 ? OptionCount - 1 : ActiveIndex - 1;
+                    await ScrollActiveIntoViewAsync();
+                    StateHasChanged();
+                }
+                break;
+
+            case "Enter":
+                if (HasResults && ActiveIndex >= 0 && ActiveIndex < hits.Count)
+                {
+                    await NavigateAsync(hits[ActiveIndex]);
+                }
+                else if (!HasResults && ActiveIndex >= 0 && ActiveIndex < Suggestions.Count)
+                {
+                    await SubmitQueryAsync(Suggestions[ActiveIndex]);
+                }
+                else if (!string.IsNullOrWhiteSpace(Query))
+                {
+                    await SubmitQueryAsync(Query);
+                }
+                break;
+
+            case "Escape":
+                await CloseAsync();
+                break;
+        }
+    }
+
+    private async Task ScrollActiveIntoViewAsync()
+    {
+        var id = ActiveDescendant;
+        if (id is null) return;
+
+        try
+        {
+            if (module is not null) await module.InvokeVoidAsync("scrollOptionIntoView", id);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+
+    private async Task SubmitQueryAsync(string term)
+    {
+        Query = term;
+        await RunSearchAsync();
+    }
+
+    private async Task NavigateAsync(SearchHitDto hit)
+    {
+        var url = hit.Kind switch
+        {
+            SearchEntityKind.Boss => $"/jefes/{Uri.EscapeDataString(hit.Slug)}",
+            SearchEntityKind.Item => $"/items?q={Uri.EscapeDataString(hit.Title)}",
+            SearchEntityKind.Enemy => $"/enemigos?q={Uri.EscapeDataString(hit.Title)}",
+            _ => $"/items?q={Uri.EscapeDataString(hit.Title)}"
+        };
+
+        await CloseAsync();
+        Nav.NavigateTo(url);
+    }
+
+    private async Task CloseAsync()
+    {
+        await OpenChanged.InvokeAsync(false);
+    }
+
+    /// <summary>Called by the input's oninput binding before validation, so debounce lives here.</summary>
+    private async Task OnQueryChangedAsync(ChangeEventArgs e)
+    {
+        Query = e.Value?.ToString() ?? "";
+        if (Query == lastQuery) return;
+        lastQuery = Query;
+        await RunSearchAsync();
+    }
+
+    private List<KeyValuePair<SearchEntityKind, List<SearchHitDto>>> GroupedHits() =>
+        hits
+            .GroupBy(h => h.Kind)
+            .OrderBy(g => KindOrder(g.Key))
+            .Select(g => new KeyValuePair<SearchEntityKind, List<SearchHitDto>>(g.Key, g.ToList()))
+            .ToList();
+
+    private static int KindOrder(SearchEntityKind kind) => kind switch
+    {
+        SearchEntityKind.Boss => 0,
+        SearchEntityKind.Item => 1,
+        SearchEntityKind.Enemy => 2,
+        _ => 3
+    };
+
+    private static string GroupLabel(SearchEntityKind kind) => kind switch
+    {
+        SearchEntityKind.Boss => "Jefes",
+        SearchEntityKind.Item => "Ítems",
+        SearchEntityKind.Enemy => "Enemigos",
+        SearchEntityKind.Guide => "Guías",
+        _ => "Otros"
+    };
+
+    private static string FallbackFor(SearchEntityKind kind) => kind switch
+    {
+        SearchEntityKind.Item => MediaUrl.ItemPlaceholder,
+        SearchEntityKind.Enemy => MediaUrl.EnemyPlaceholder,
+        _ => MediaUrl.BossPlaceholder
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("unregisterSearchShortcut");
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+
+        selfRef?.Dispose();
+    }
+}

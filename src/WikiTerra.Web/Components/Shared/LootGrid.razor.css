@@ -1,0 +1,167 @@
+.loot {
+    padding: clamp(1rem, 2.2vw, 1.65rem);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%), var(--bg-2);
+    box-shadow: var(--shadow-1);
+    scroll-margin-top: calc(var(--header-h) + 18px);
+}
+
+.loot__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+}
+
+.loot__tabs { margin-bottom: 1.15rem; max-width: 100%; }
+
+.loot__count {
+    font-size: 0.66rem;
+    padding: 0.05rem 0.32rem;
+    border-radius: 99px;
+    background: rgba(0, 0, 0, 0.22);
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabs__tab[aria-selected="true"] .loot__count { background: rgba(0, 0, 0, 0.18); }
+
+.tabs__tab:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.loot__grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
+}
+
+.loot__item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-md);
+    background: var(--bg-1);
+    transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+    min-width: 0;
+}
+
+.loot__item:hover {
+    border-color: rgba(232, 176, 75, 0.35);
+    background: rgba(232, 176, 75, 0.04);
+}
+
+.loot__thumb {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--bg-3);
+    overflow: hidden;
+    transition: transform 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.loot__thumb:hover { transform: scale(1.07); border-color: var(--gold-deep); }
+
+.loot__thumb img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.loot__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.loot__name {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Tooltip del drop (extiende .tip/.tip__bubble de app.css) ---------- */
+.loot__tip {
+    min-width: 0;
+    max-width: 100%;
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
+}
+
+.loot__tip .loot__name { display: block; max-width: 100%; }
+
+.loot__bubble {
+    left: 0;
+    bottom: calc(100% + 10px);
+    transform: translateY(4px);
+    min-width: 190px;
+    max-width: min(280px, 74vw);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.loot__bubble::after {
+    left: 18px;
+    transform: none;
+}
+
+.loot__tip:hover .loot__bubble,
+.loot__tip:focus-visible .loot__bubble,
+.loot__tip:focus-within .loot__bubble { transform: translateY(0); }
+
+.loot__bubble-name {
+    font-size: 0.8rem;
+    color: var(--gold);
+    overflow-wrap: anywhere;
+}
+
+.loot__bubble-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+}
+
+.loot__bubble-row .mono {
+    font-size: 0.94rem;
+    color: var(--text);
+}
+
+.loot__tip:focus-visible .loot__name { color: var(--gold); }
+
+.loot__meta {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.loot__qty { color: var(--text-muted); }
+.loot__rate { color: var(--emerald); }
+
+.loot__mode { flex: none; font-size: 0.62rem; padding: 0.12rem 0.4rem; }
+
+@media (max-width: 480px) {
+    .loot__mode { display: none; }
+}

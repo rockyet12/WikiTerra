@@ -1,0 +1,12 @@
+.skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    width: 100%;
+}
+
+.skeleton .sk { min-height: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton .sk::after { animation: none; }
+}

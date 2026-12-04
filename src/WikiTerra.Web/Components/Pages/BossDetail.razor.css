@@ -1,0 +1,407 @@
+/* ---------- Hero del jefe ---------- */
+.detail-hero {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    background:
+        radial-gradient(760px 340px at 16% -20%, rgba(232, 176, 75, 0.14), transparent 62%),
+        radial-gradient(620px 320px at 88% 10%, rgba(192, 57, 43, 0.1), transparent 65%),
+        linear-gradient(180deg, #1b1411, var(--bg-0));
+    isolation: isolate;
+}
+
+.detail-hero__bg {
+    position: absolute;
+    inset: -20% -10% -30%;
+    background-position: center 34%;
+    background-size: 420px;
+    background-repeat: no-repeat;
+    opacity: 0.12;
+    filter: blur(26px) saturate(160%);
+    transform: scale(1.1);
+    z-index: 0;
+    pointer-events: none;
+    image-rendering: pixelated;
+}
+
+.detail-hero__inner {
+    position: relative;
+    z-index: 1;
+    padding-block: 1.5rem clamp(2rem, 5vw, 3rem);
+}
+
+.detail-hero__main {
+    display: grid;
+    gap: 1.75rem;
+    align-items: center;
+    grid-template-columns: 1fr;
+    margin-top: 0.5rem;
+}
+
+@media (min-width: 800px) {
+    .detail-hero__main { grid-template-columns: minmax(200px, 300px) 1fr; gap: 2.5rem; }
+}
+
+/* ---------- Arte ---------- */
+.detail-hero__art {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.detail-hero__lightbox {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 1.25rem;
+    border-radius: var(--r-xl);
+    background:
+        radial-gradient(70% 70% at 50% 60%, rgba(232, 176, 75, 0.14), transparent 70%),
+        linear-gradient(160deg, #2c211c, #14100e);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-2), 0 0 0 1px rgba(232, 176, 75, 0.08) inset;
+    cursor: zoom-in;
+    transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.detail-hero__lightbox:hover,
+.detail-hero__lightbox:focus-visible {
+    border-color: rgba(232, 176, 75, 0.55);
+    box-shadow: var(--shadow-2), 0 0 0 1px rgba(232, 176, 75, 0.22) inset, var(--glow-gold);
+}
+
+.detail-hero__lightbox:hover .detail-hero__sprite,
+.detail-hero__lightbox:focus-visible .detail-hero__sprite {
+    filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 18px rgba(232, 176, 75, 0.45));
+}
+
+.detail-hero__sprite {
+    width: 100%;
+    height: 100%;
+    max-width: 260px;
+    max-height: 260px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.65));
+    animation: sprite-float 5.5s ease-in-out infinite;
+}
+
+/* Los .gif del wiki ya se animan solos; el halo marca que es un sprite animado. */
+.detail-hero__sprite.is-animated {
+    animation: sprite-float 5.5s ease-in-out infinite, sprite-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes sprite-pulse {
+    0%, 100% { filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 0 rgba(232, 176, 75, 0)); }
+    50% { filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 14px rgba(232, 176, 75, 0.4)); }
+}
+
+@keyframes sprite-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+.detail-hero__anim-note {
+    font-family: var(--font-pixel-soft);
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+/* ---------- Texto ---------- */
+.detail-hero__text { min-width: 0; }
+
+.detail-hero__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.85rem;
+}
+
+.detail-hero__title {
+    font-family: var(--font-pixel);
+    font-size: clamp(1.35rem, 4vw, 2.4rem);
+    line-height: 1.28;
+    text-transform: uppercase;
+    margin: 0 0 0.9rem;
+    text-shadow: 0 2px 0 #2b1d0b, 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.prog-track {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 420px;
+    margin-bottom: 1.1rem;
+}
+
+.prog-track .bar { flex: 1 1 auto; }
+
+.prog-track__label {
+    flex: none;
+    font-family: var(--font-pixel-soft);
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.detail-hero__summary {
+    color: var(--text-muted);
+    max-width: 68ch;
+    font-size: 0.96rem;
+    line-height: 1.65;
+    margin-bottom: 1.35rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.detail-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.detail-hero__progress-msg {
+    margin: 0.75rem 0 0;
+    font-size: 0.82rem;
+    color: var(--emerald);
+}
+
+/* ---------- Layout de dos columnas ---------- */
+.detail-layout {
+    display: grid;
+    gap: 1.75rem;
+    grid-template-columns: 1fr;
+    padding-block: clamp(1.75rem, 4vw, 2.75rem);
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .detail-layout { grid-template-columns: minmax(0, 1fr) 250px; gap: 2.5rem; }
+}
+
+.detail-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+}
+
+/* ---------- Bloque de contenido ---------- */
+.detail-block {
+    padding: clamp(1rem, 2.2vw, 1.65rem);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 60%), var(--bg-2);
+    box-shadow: var(--shadow-1);
+    scroll-margin-top: calc(var(--header-h) + 18px);
+}
+
+.detail-block__title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-pixel-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.95rem;
+    color: var(--gold);
+    margin: 0 0 1.1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+/* ---------- Prosa ---------- */
+.prose { color: var(--text-muted); font-size: 0.94rem; line-height: 1.72; }
+.prose p { margin: 0 0 0.9rem; }
+.prose p:last-child { margin-bottom: 0; }
+
+.prose__heading {
+    font-family: var(--font-pixel-soft);
+    font-size: 0.86rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    margin: 1.5rem 0 0.7rem;
+    padding-left: 0.65rem;
+    border-left: 3px solid var(--gold-deep);
+    scroll-margin-top: calc(var(--header-h) + 18px);
+}
+
+.prose__heading:first-child { margin-top: 0; }
+
+/* ---------- Tips ---------- */
+.tips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.tips__item {
+    display: flex;
+    gap: 0.7rem;
+    align-items: flex-start;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-md);
+    background: var(--bg-1);
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+
+.tips__marker {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 0.5rem;
+    border-radius: 2px;
+    background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+    transform: rotate(45deg);
+}
+
+/* ---------- Trivia ---------- */
+.trivia {
+    display: grid;
+    gap: 0.7rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+
+.trivia__card {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid rgba(87, 201, 139, 0.24);
+    border-radius: var(--r-md);
+    background: rgba(87, 201, 139, 0.05);
+}
+
+.trivia__card svg { flex: none; margin-top: 2px; color: var(--emerald); }
+
+.trivia__card p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+/* ---------- Galería ---------- */
+.gallery {
+    display: grid;
+    gap: 0.6rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
+}
+
+.gallery__cell {
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    padding: 0.5rem;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-md);
+    background:
+        radial-gradient(90% 80% at 50% 115%, rgba(232, 176, 75, 0.09), transparent 65%),
+        var(--bg-1);
+    transition: border-color 0.18s var(--ease), transform 0.18s var(--ease), background 0.18s var(--ease);
+    overflow: hidden;
+}
+
+.gallery__cell:hover,
+.gallery__cell:focus-visible {
+    border-color: var(--gold-deep);
+    transform: translateY(-2px) scale(1.03);
+}
+
+.gallery__cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+/* ---------- Índice lateral ---------- */
+.detail-aside { min-width: 0; }
+
+@media (min-width: 1024px) {
+    .detail-aside {
+        position: sticky;
+        top: calc(var(--header-h) + 1.25rem);
+    }
+}
+
+.toc {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--bg-1);
+}
+
+.toc__title {
+    margin: 0;
+    font-family: var(--font-pixel-soft);
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.toc__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    max-height: min(52vh, 460px);
+    overflow-y: auto;
+}
+
+.toc__list a {
+    display: block;
+    padding: 0.3rem 0.5rem;
+    border-left: 2px solid var(--border-soft);
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.toc__list a:hover {
+    color: var(--gold);
+    border-left-color: var(--gold);
+    background: rgba(232, 176, 75, 0.06);
+}
+
+.toc__sub a {
+    padding-left: 1rem;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+}
+
+.toc__back { margin-top: 0.35rem; width: 100%; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 799.98px) {
+    .detail-hero__art { max-width: 220px; margin-inline: auto; }
+    .detail-hero__sprite { max-width: 180px; max-height: 180px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detail-hero__sprite { animation: none; }
+}

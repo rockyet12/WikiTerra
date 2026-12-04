@@ -1,0 +1,107 @@
+/* ---------- Tabla de ítems ---------- */
+.items-table__img-col { width: 52px; }
+
+.item-thumb {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border-soft);
+    background: var(--bg-2);
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: transform 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.item-thumb:hover,
+.item-thumb:focus-visible {
+    transform: scale(1.12);
+    border-color: var(--gold-deep);
+}
+
+.item-thumb img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.item-name {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.92rem;
+}
+
+.item-sub {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.item-tooltip {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    margin-top: 0.15rem;
+    font-size: 0.76rem;
+    color: var(--text-dim);
+    font-style: italic;
+    max-width: 46ch;
+    overflow: hidden;
+    white-space: normal;
+}
+
+tbody tr:hover .item-tooltip,
+tbody tr:focus-within .item-tooltip {
+    -webkit-line-clamp: 3;
+    color: var(--text-muted);
+}
+
+@media (max-width: 767.98px) {
+    .items-table { min-width: 0; font-size: 0.86rem; }
+    .items-table th, .items-table td { padding-inline: 0.6rem; }
+
+    /* En pantallas estrechas el nombre manda: fuera imagen, defensa y venta. */
+    .items-table tr > :nth-child(1),
+    .items-table tr > :nth-child(5),
+    .items-table tr > :nth-child(7) { display: none; }
+
+    .items-table thead th { font-size: 0.62rem; letter-spacing: 0.08em; }
+}
+
+@media (max-width: 420px) {
+    .items-table { font-size: 0.82rem; }
+    .items-table th, .items-table td { padding: 0.5rem 0.45rem; }
+
+    /* A 320px solo queda nombre, daño y rareza. */
+    .items-table tr > :nth-child(3) { display: none; }
+    .item-sub { display: none; }
+    .items-table__rarity-label { display: none; }
+}
+
+.items-table td > span[class^="rarity-"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.items-table td > span[class^="rarity-"] svg { flex: none; opacity: 0.9; }
+
+.pager__info {
+    font-size: 0.78rem;
+    margin-left: 0.5rem;
+    width: 100%;
+    text-align: center;
+}
+
+@media (min-width: 640px) {
+    .pager__info { width: auto; margin-left: 1rem; }
+}

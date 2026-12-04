@@ -1,0 +1,22 @@
+@* Placeholder animado para estados de carga. *@
+
+<div class="skeleton @Class" aria-hidden="true">
+    @if (Lines > 0)
+    {
+        @for (var i = 0; i < Lines; i++)
+        {
+            <div class="sk" style="height:@(LineHeight)px; width:@(i == Lines - 1 && Lines > 1 ? "62%" : "100%")"></div>
+        }
+    }
+    else
+    {
+        <div class="sk" style="height:@Height"></div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Lines { get; set; }
+    [Parameter] public int LineHeight { get; set; } = 14;
+    [Parameter] public string Height { get; set; } = "100%";
+    [Parameter] public string? Class { get; set; }
+}

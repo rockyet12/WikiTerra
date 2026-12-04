@@ -1,0 +1,330 @@
+@page "/jefes"
+@using WikiTerra.Core.Domain
+@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Jefes — WikiTerra</PageTitle>
+
+<div class="page-head">
+    <div class="container">
+        <nav class="crumbs" aria-label="Ruta de navegación">
+            <a href="/">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Jefes</span>
+        </nav>
+
+        <div class="page-head__row">
+            <div>
+                <p class="eyebrow">criaturas que rompen el mundo</p>
+                <h1 class="page-head__title">Jefes</h1>
+                <p class="lede">
+                    Todos los jefes del juego base, con vida y daño en cada dificultad.
+                    Filtra por fase, entorno o sigue el orden de progresión.
+                </p>
+            </div>
+            <div class="page-head__meta">
+                <DifficultyTabs Compact="true" ShowJourney="false" Label="Dificultad global" />
+                <p class="page-head__hint">La dificultad se recuerda en este navegador.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="section section--tight" aria-labelledby="filtros-title">
+    <div class="container">
+        <h2 id="filtros-title" class="sr-only">Filtros de jefes</h2>
+
+        <div class="filters panel panel--pad">
+            <div class="filters__group">
+                <span class="filters__label" id="tier-label">Fase</span>
+                <div class="filters__pills" role="group" aria-labelledby="tier-label">
+                    <button type="button" class="pill @(_tier is null ? "pill--active" : null)"
+                            aria-pressed="@(_tier is null ? "true" : "false")" @onclick="() => SetTierAsync(null)">
+                        Todas <span class="pill__count">@_all.Count</span>
+                    </button>
+                    @foreach (var tier in TierOptions)
+                    {
+                        var count = TierCount(tier.Value);
+                        <button type="button" class="pill @(_tier == tier.Value ? "pill--active" : null)"
+                                aria-pressed="@(_tier == tier.Value ? "true" : "false")"
+                                disabled="@(count == 0)"
+                                @onclick="() => SetTierAsync(tier.Value)">
+                            @tier.Label <span class="pill__count">@count</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="filters__row">
+                <div class="field">
+                    <label for="env-filter">Entorno</label>
+                    <select id="env-filter" class="select" @onchange="OnEnvironmentChangedAsync">
+                        <option value="" selected="@(string.IsNullOrEmpty(_environment))">Todos los entornos</option>
+                        @foreach (var env in _environments)
+                        {
+                            <option value="@env" selected="@(env == _environment)">@env</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="sort-filter">Ordenar por</label>
+                    <select id="sort-filter" class="select" @onchange="OnSortChangedAsync">
+                        <option value="progression" selected="@(_sort == "progression")">Progresión (recomendado)</option>
+                        <option value="name" selected="@(_sort == "name")">Nombre (A-Z)</option>
+                        <option value="life" selected="@(_sort == "life")">Vida (mayor a menor)</option>
+                        <option value="damage" selected="@(_sort == "damage")">Daño (mayor a menor)</option>
+                    </select>
+                </div>
+
+                <div class="field field--grow">
+                    <label for="boss-search">Buscar por nombre</label>
+                    <div class="input-icon">
+                        <Icon Name="search" Size="16" />
+                        <input id="boss-search" class="input" type="search" placeholder="Ej. Skeletron, Plantera…"
+                               value="@_query" @oninput="OnQueryInputAsync" />
+                    </div>
+                </div>
+            </div>
+
+            @if (HasActiveFilters)
+            {
+                <div class="filters__active">
+                    <span class="text-dim">@_visible.Count @(_visible.Count == 1 ? "jefe" : "jefes") encontrados</span>
+                    <button type="button" class="btn btn--ghost btn--sm" @onclick="ResetFiltersAsync">
+                        <Icon Name="reset" Size="14" />
+                        Limpiar filtros
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="section section--tight" aria-live="polite" aria-busy="@_loading">
+    <div class="container">
+        @if (_loading)
+        {
+            <div class="grid grid--cards">
+                @for (var i = 0; i < 8; i++)
+                {
+                    <div class="panel" style="padding:0;overflow:hidden" aria-hidden="true">
+                        <Skeleton Height="200px" />
+                        <div style="padding:1rem">
+                            <Skeleton Lines="3" LineHeight="11" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <EmptyState Icon="alert" Title="No se pudieron cargar los jefes" Message="@_error">
+                <button type="button" class="btn btn--ghost btn--sm" @onclick="ReloadAsync">Reintentar</button>
+            </EmptyState>
+        }
+        else if (_visible.Count == 0)
+        {
+            <EmptyState Icon="skull" Title="@(_all.Count == 0 ? "Todavía no hay jefes cargados" : "Sin jefes que coincidan")"
+                        Message="@(_all.Count == 0 ? "La importación de datos aún no ha terminado. Vuelve en unos minutos." : "Ajusta los filtros o borra la búsqueda para ver el listado completo.")">
+                <button type="button" class="btn btn--ghost btn--sm" @onclick="ResetFiltersAsync">Limpiar filtros</button>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="grid grid--cards">
+                @for (var i = 0; i < _visible.Count; i++)
+                {
+                    var boss = _visible[i];
+                    var position = BossPosition(boss.Slug);
+                    <BossCard Summary="boss" Difficulty="CurrentDifficulty"
+                              ProgressionIndex="@position" ShowProgressBadge="@(position is not null)"
+                              RevealDelay="@((i % 8) * 55)" />
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter(Name = "Difficulty")] private DifficultyState? Difficulty { get; set; }
+
+    private static readonly (string Value, string Label)[] TierOptions =
+    [
+        (nameof(ContentTier.PreHardmode), "Pre-Modo Difícil"),
+        (nameof(ContentTier.Hardmode), "Modo Difícil"),
+        (nameof(ContentTier.PostMoonLord), "Post-Moon Lord"),
+        (nameof(ContentTier.Event), "Evento")
+    ];
+
+    private readonly List<BossSummaryDto> _all = [];
+    private readonly List<BossSummaryDto> _visible = [];
+    private List<string> _environments = [];
+    private bool _loading = true;
+    private string? _error;
+    private string? _tier;
+    private string _environment = "";
+    private string _sort = "progression";
+    private string _query = "";
+
+    private GameDifficulty CurrentDifficulty => Difficulty?.Value ?? GameDifficulty.Classic;
+
+    private bool HasActiveFilters =>
+        _tier is not null || !string.IsNullOrWhiteSpace(_environment) ||
+        !string.IsNullOrWhiteSpace(_query) || _sort != "progression";
+
+    private int TierCount(string tier) => _all.Count(b =>
+        string.Equals(b.Tier, tier, StringComparison.OrdinalIgnoreCase) &&
+        (string.IsNullOrWhiteSpace(_environment) || string.Equals(b.Environment, _environment, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(_query) || b.Name.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private static int? BossPosition(string slug)
+    {
+        var index = Progression.IndexOf(slug);
+        return index == int.MaxValue ? null : index + 1;
+    }
+
+    protected override void OnInitialized()
+    {
+        if (Difficulty is not null) Difficulty.Changed += HandleDifficultyChanged;
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await RefreshAnimationsAsync();
+    }
+
+    private void HandleDifficultyChanged() => _ = InvokeAsync(() =>
+    {
+        Recompute();
+        StateHasChanged();
+    });
+
+    private async Task RefreshAnimationsAsync()
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("refreshAnimations");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        var repo = Services.TryGet<IBossRepository>();
+        if (repo is null)
+        {
+            _error = "El servicio de jefes todavía no está disponible. La base de datos puede estar importándose.";
+            _loading = false;
+            return;
+        }
+
+        try
+        {
+            var summaries = await repo.GetSummariesAsync();
+            _all.Clear();
+            _all.AddRange(summaries ?? []);
+
+            _environments = _all
+                .Select(b => b.Environment)
+                .Where(e => !string.IsNullOrWhiteSpace(e))
+                .Select(e => e!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(e => e, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            Recompute();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = "No se pudo consultar la base de datos: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await RefreshAnimationsAsync();
+    }
+
+    private void Recompute()
+    {
+        var filtered = _all.Where(b =>
+            (_tier is null || string.Equals(b.Tier, _tier, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(_environment) || string.Equals(b.Environment, _environment, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(_query) || b.Name.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+        var sorted = _sort switch
+        {
+            "name" => filtered.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase),
+            "life" => filtered.OrderByDescending(b => b.LifeFor(CurrentDifficulty) ?? 0),
+            "damage" => filtered.OrderByDescending(b => b.DamageFor(CurrentDifficulty) ?? 0),
+            _ => filtered
+                .OrderBy(b => BossPosition(b.Slug) ?? 999)
+                .ThenBy(b => b.SortOrder)
+                .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+        };
+
+        _visible.Clear();
+        _visible.AddRange(sorted);
+    }
+
+    private Task SetTierAsync(string? tier)
+    {
+        _tier = tier;
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnEnvironmentChangedAsync(ChangeEventArgs e)
+    {
+        _environment = e.Value?.ToString() ?? "";
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnSortChangedAsync(ChangeEventArgs e)
+    {
+        _sort = e.Value?.ToString() ?? "progression";
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task OnQueryInputAsync(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    private Task ResetFiltersAsync()
+    {
+        _tier = null;
+        _environment = "";
+        _sort = "progression";
+        _query = "";
+        Recompute();
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        if (Difficulty is not null) Difficulty.Changed -= HandleDifficultyChanged;
+    }
+}

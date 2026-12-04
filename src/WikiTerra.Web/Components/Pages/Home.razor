@@ -1,0 +1,385 @@
+﻿@page "/"
+@using WikiTerra.Core.Domain
+@using WikiTerra.Web.Components.Shared
+@implements IDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>WikiTerra — wiki de Terraria en español</PageTitle>
+
+<section class="hero" data-hero aria-labelledby="hero-title">
+    <canvas class="hero__dust" data-hero-dust aria-hidden="true"></canvas>
+
+    <div class="hero__layer hero__layer--far" data-parallax="0.5" aria-hidden="true"></div>
+    <div class="hero__layer hero__layer--mid" data-parallax="1.1" aria-hidden="true"></div>
+    <div class="hero__layer hero__layer--near" data-parallax="2" aria-hidden="true"></div>
+
+    <div class="container hero__inner">
+        <p class="eyebrow" data-hero-item style="--i:0">proyecto de fans · contenido vanilla</p>
+
+        <h1 id="hero-title" class="hero__logo" data-hero-item data-hero-logo style="--i:1">
+            <span class="hero__logo-line">Wiki</span><span class="hero__logo-accent">Terra</span>
+        </h1>
+
+        <p class="hero__tagline" data-hero-item style="--i:2">
+            Jefes, ítems y enemigos con los números reales del juego, ordenados como se juegan.
+            Sin relleno, sin publicidad, en español.
+        </p>
+
+        <div class="hero__cta" data-hero-item style="--i:3">
+            <a class="btn btn--gold btn--lg" href="/jefes">
+                <Icon Name="skull" Size="18" />
+                Explorar jefes
+            </a>
+            <button type="button" class="btn btn--ghost btn--lg" @onclick="OpenSearchAsync">
+                <Icon Name="search" Size="18" />
+                Buscar en la wiki
+                <kbd class="hero__kbd">Ctrl K</kbd>
+            </button>
+        </div>
+
+        <dl class="hero__stats" data-hero-item style="--i:4">
+            <div class="hero__stat">
+                <dt>Jefes</dt>
+                <dd><span class="hero__stat-num" data-count-to="@Stats.Bosses" data-count-delay="0.2">@Stats.Bosses.ToString("N0")</span></dd>
+            </div>
+            <div class="hero__stat">
+                <dt>Ítems</dt>
+                <dd><span class="hero__stat-num" data-count-to="@Stats.Items" data-count-delay="0.35">@Stats.Items.ToString("N0")</span></dd>
+            </div>
+            <div class="hero__stat">
+                <dt>Enemigos</dt>
+                <dd><span class="hero__stat-num" data-count-to="@Stats.Enemies" data-count-delay="0.5">@Stats.Enemies.ToString("N0")</span></dd>
+            </div>
+            <div class="hero__stat">
+                <dt>Progresión</dt>
+                <dd><span class="hero__stat-num">@Progression.Slugs.Count</span></dd>
+            </div>
+        </dl>
+
+        <a class="hero__scroll" href="#jefes-destacados" data-hero-scroll aria-label="Ir a jefes destacados">
+            <span>Sigue bajando</span>
+            <Icon Name="chevron-down" Size="16" />
+        </a>
+    </div>
+</section>
+
+@if (LoadFailed)
+{
+    <div class="container section--tight">
+        <div class="alert alert--warn" role="status">
+            <Icon Name="alert" Size="18" />
+            <div>
+                <strong>Los datos aún no están disponibles.</strong>
+                La base puede estar importándose. La interfaz sigue operativa: puedes navegar por las
+                secciones y volver a cargar en unos minutos.
+            </div>
+        </div>
+    </div>
+}
+
+<section class="section" id="jefes-destacados" aria-labelledby="destacados-title">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div>
+                <p class="eyebrow">los que más cuestan</p>
+                <h2 id="destacados-title">Jefes destacados</h2>
+                <p>Seis paradas obligatorias de la progresión vanilla, con vida y daño por dificultad.</p>
+            </div>
+            <a class="btn btn--ghost" href="/jefes">
+                Ver todos los jefes
+                <Icon Name="arrow-right" Size="16" />
+            </a>
+        </div>
+
+        @if (LoadingBosses)
+        {
+            <div class="grid grid--cards">
+                @for (var i = 0; i < 6; i++)
+                {
+                    <div class="panel" style="padding:0;overflow:hidden" aria-hidden="true">
+                        <Skeleton Height="180px" />
+                        <div style="padding:1rem">
+                            <Skeleton Lines="2" LineHeight="12" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (Featured.Count == 0)
+        {
+            <EmptyState Icon="skull" Title="Todavía no hay jefes cargados"
+                        Message="Cuando la importación termine, aquí aparecerán los jefes con su imagen y sus estadísticas.">
+                <a class="btn btn--ghost btn--sm" href="/jefes">Ir a la sección de jefes</a>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="grid grid--cards">
+                @for (var i = 0; i < Featured.Count; i++)
+                {
+                    <BossCard Summary="Featured[i]" Difficulty="CurrentDifficulty" RevealDelay="@(i * 70)" />
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="section section--tight" aria-labelledby="empieza-title">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div>
+                <p class="eyebrow">ruta sugerida</p>
+                <h2 id="empieza-title">Empieza aquí</h2>
+                <p>El orden canónico de los jefes vanilla. Sigue la lista y no te saltarás ninguna fase.</p>
+            </div>
+            <a class="btn btn--ghost" href="/progreso">
+                Marcar mi progreso
+                <Icon Name="list" Size="16" />
+            </a>
+        </div>
+
+        <ol class="roadmap" data-anim-group>
+            @foreach (var step in Roadmap)
+            {
+                <li class="roadmap__step" data-anim-item>
+                    <span class="roadmap__index">@step.Position</span>
+                    <div class="roadmap__body">
+                        @if (step.Available)
+                        {
+                            <a class="roadmap__name" href="@($"/jefes/{Uri.EscapeDataString(step.Slug)}")">@step.Title</a>
+                        }
+                        else
+                        {
+                            <span class="roadmap__name roadmap__name--muted">@step.Title</span>
+                        }
+                        <span class="roadmap__tier @DisplayText.TierClass(step.Tier)">@DisplayText.TierLabel(step.Tier)</span>
+                    </div>
+                </li>
+            }
+        </ol>
+    </div>
+</section>
+
+@if (Facts.Count > 0)
+{
+    <section class="facts" aria-labelledby="facts-title">
+        <div class="container facts__inner">
+            <p class="facts__label" id="facts-title">
+                <Icon Name="sparkle" Size="15" />
+                Datos curiosos
+            </p>
+            <div class="facts__track" data-anim-group>
+                @foreach (var fact in Facts)
+                {
+                    <blockquote class="facts__item" data-anim-item>
+                        <p>@fact.Text</p>
+                        <footer>@fact.Source</footer>
+                    </blockquote>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="section" aria-labelledby="atajos-title">
+    <div class="container">
+        <div class="section-head" data-reveal>
+            <div>
+                <p class="eyebrow">herramientas</p>
+                <h2 id="atajos-title">Atajos de la wiki</h2>
+            </div>
+        </div>
+
+        <div class="quick" data-reveal>
+            @foreach (var link in QuickLinks)
+            {
+                <a class="quick__card" href="@link.Href">
+                    <span class="quick__icon"><Icon Name="@link.Icon" Size="22" /></span>
+                    <span class="quick__text">
+                        <span class="quick__title">@link.Title</span>
+                        <span class="quick__desc">@link.Description</span>
+                    </span>
+                    <Icon Name="arrow-right" Size="16" />
+                </a>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [CascadingParameter(Name = "Difficulty")] private DifficultyState? Difficulty { get; set; }
+    [CascadingParameter(Name = "SearchOverlay")] private SearchOverlay? Search { get; set; }
+
+    private bool LoadingBosses = true;
+    private bool LoadFailed;
+    private bool loaded;
+    private List<BossSummaryDto> Featured = [];
+    private List<RoadmapStep> Roadmap = [];
+    private List<Fact> Facts = [];
+    private (int Bosses, int Items, int Enemies) Stats;
+
+    private GameDifficulty CurrentDifficulty => Difficulty?.Value ?? GameDifficulty.Classic;
+
+    protected override void OnInitialized()
+    {
+        Roadmap = BuildRoadmapFromCanon();
+        if (Difficulty is not null) Difficulty.Changed += HandleDifficultyChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await RefreshAnimationsAsync();
+    }
+
+    private async Task RefreshAnimationsAsync()
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("refreshAnimations");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private void HandleDifficultyChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private Task OpenSearchAsync() => Search?.OpenAsync() ?? Task.CompletedTask;
+
+    private static List<RoadmapStep> BuildRoadmapFromCanon() => Progression.Slugs
+        .Select((slug, index) => new RoadmapStep(index + 1, slug, TitleFromSlug(slug), "PreHardmode", false))
+        .ToList();
+
+    private static string TitleFromSlug(string slug) =>
+        string.Join(' ', slug.Split('-').Select(word =>
+            word.Length <= 3 && word is "of" or "the" ? word : char.ToUpperInvariant(word[0]) + word[1..]));
+
+    private async Task LoadAsync()
+    {
+        if (loaded) return;
+        loaded = true;
+
+        var bossRepo = Services.TryGet<IBossRepository>();
+        var itemRepo = Services.TryGet<IItemRepository>();
+        var enemyRepo = Services.TryGet<IEnemyRepository>();
+
+        if (bossRepo is null && itemRepo is null && enemyRepo is null)
+        {
+            LoadFailed = true;
+            LoadingBosses = false;
+            return;
+        }
+
+        try
+        {
+            var summaries = bossRepo is null
+                ? []
+                : (await bossRepo.GetSummariesAsync()).ToList();
+
+            var bySlug = summaries
+                .GroupBy(s => s.Slug, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            Stats = (summaries.Count, 0, 0);
+
+            var canonical = Progression.Slugs
+                .Where(bySlug.ContainsKey)
+                .Select(slug => bySlug[slug])
+                .ToList();
+
+            Featured = canonical.Count > 0
+                ? canonical.Take(6).ToList()
+                : summaries.OrderBy(s => s.SortOrder).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+
+            Roadmap = Progression.Slugs
+                .Select((slug, index) =>
+                {
+                    var found = bySlug.TryGetValue(slug, out var boss);
+                    return new RoadmapStep(
+                        index + 1,
+                        slug,
+                        found ? boss!.Name : TitleFromSlug(slug),
+                        found ? boss!.Tier : "PreHardmode",
+                        found);
+                })
+                .ToList();
+
+            if (itemRepo is not null)
+            {
+                var items = await itemRepo.SearchAsync(null, null, null, 1, 1);
+                Stats.Items = items.TotalCount;
+            }
+
+            if (enemyRepo is not null)
+            {
+                var enemies = await enemyRepo.SearchAsync(null, null, true, 1, 1);
+                Stats.Enemies = enemies.TotalCount;
+            }
+
+            Facts = await BuildFactsAsync(bossRepo, Featured);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { LoadFailed = true; }
+        finally
+        {
+            LoadingBosses = false;
+        }
+    }
+
+    private static async Task<List<Fact>> BuildFactsAsync(IBossRepository? repo, List<BossSummaryDto> featured)
+    {
+        var facts = new List<Fact>();
+        if (repo is null) return facts;
+
+        foreach (var boss in featured.Take(4))
+        {
+            try
+            {
+                var detail = await repo.GetDetailAsync(boss.Slug);
+                var trivia = detail?.Trivia.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+                if (trivia is not null) facts.Add(new Fact(Trim(trivia, 210), boss.Name));
+            }
+            catch (Exception)
+            {
+                // Franja opcional: si un jefe falla, se omite sin romper la portada.
+            }
+
+            if (facts.Count >= 3) break;
+        }
+
+        return facts;
+    }
+
+    private static string Trim(string text, int max) =>
+        text.Length <= max ? text : text[..max].TrimEnd() + "…";
+
+    private static readonly QuickLink[] QuickLinks =
+    [
+        new("calculadora", "Calculadora de daño", "Cuántos golpes aguanta tu personaje con la defensa actual.", "bolt"),
+        new("progreso", "Mi progreso", "Checklist de jefes, contador de muertes y notas.", "list"),
+        new("items", "Ítems", "Objetos con daño, defensa, rareza y precio.", "sword"),
+        new("enemigos", "Enemigos", "Todo lo que aparece de noche o bajo tierra.", "eye")
+    ];
+
+    public void Dispose()
+    {
+        if (Difficulty is not null) Difficulty.Changed -= HandleDifficultyChanged;
+    }
+
+    private sealed record RoadmapStep(int Position, string Slug, string Title, string Tier, bool Available);
+
+    private sealed record Fact(string Text, string Source);
+
+    private sealed record QuickLink(string Slug, string Title, string Description, string Icon)
+    {
+        public string Href => "/" + Slug;
+    }
+}

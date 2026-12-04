@@ -1,0 +1,43 @@
+@using Microsoft.JSInterop
+
+@* Lightbox declarativo: envuelve una miniatura y la amplía en el visor compartido de site.js. *@
+
+<button type="button" class="lb-trigger @Class" @onclick="OpenAsync"
+        aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) ? $"Ampliar imagen de {Caption}" : AriaLabel)">
+    @if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        <img src="@ImageSrc" alt="@Alt" loading="lazy" decoding="async" />
+    }
+    <span class="lb-trigger__hint" aria-hidden="true">
+        <Icon Name="search" Size="14" />
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string ImageSrc { get; set; } = "";
+    [Parameter] public string Caption { get; set; } = "";
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public string? AriaLabel { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private async Task OpenAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ImageSrc)) return;
+
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("openLightbox", ImageSrc, Caption, Alt);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (JSException) { }
+    }
+}

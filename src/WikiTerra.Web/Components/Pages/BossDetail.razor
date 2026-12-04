@@ -1,0 +1,540 @@
+@page "/jefes/{Slug}"
+@using WikiTerra.Core.Domain
+@using WikiTerra.Web.Components.Shared
+@implements IAsyncDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+@rendermode InteractiveServer
+
+<PageTitle>@(_detail is null ? "Jefe" : _detail.Name) — WikiTerra</PageTitle>
+
+@if (_loading)
+{
+    <div class="container section">
+        <div class="detail-hero">
+            <Skeleton Height="220px" />
+            <div style="display:flex;flex-direction:column;gap:0.75rem">
+                <Skeleton Lines="4" LineHeight="18" />
+            </div>
+        </div>
+    </div>
+}
+else if (_error is not null)
+{
+    <div class="container section">
+        <EmptyState Icon="alert" Title="No se pudo cargar el jefe" Message="@_error">
+            <a class="btn btn--ghost btn--sm" href="/jefes">Volver al listado</a>
+        </EmptyState>
+    </div>
+}
+else if (_detail is null)
+{
+    <div class="container section">
+        <EmptyState Icon="skull" Title="Jefe no encontrado"
+                    Message="@($"No existe ningún jefe con el identificador «{Slug}» en la wiki.")">
+            <a class="btn btn--ghost btn--sm" href="/jefes">Volver al listado</a>
+        </EmptyState>
+    </div>
+}
+else
+{
+    var sprite = MediaUrl.For(_detail.AnimatedImageFile ?? _detail.ImageFile);
+    var isAnimated = MediaUrl.IsAnimated(_detail.AnimatedImageFile ?? _detail.ImageFile);
+    var position = BossPosition(_detail.Slug);
+
+    <div class="detail-hero">
+        <div class="detail-hero__bg" aria-hidden="true"
+             style="background-image:url('@sprite')"></div>
+
+        <div class="container detail-hero__inner">
+            <nav class="crumbs" aria-label="Ruta de navegación">
+                <a href="/">Inicio</a>
+                <span aria-hidden="true">/</span>
+                <a href="/jefes">Jefes</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">@_detail.Name</span>
+            </nav>
+
+            <div class="detail-hero__main">
+                <div class="detail-hero__art">
+                    <Lightbox ImageSrc="@sprite" Caption="@_detail.Name" Alt="@($"Imagen de {_detail.Name}")" Class="detail-hero__lightbox">
+                        <img class="detail-hero__sprite @(isAnimated ? "is-animated" : null)" src="@sprite"
+                             alt="@($"Sprite de {_detail.Name}")" decoding="async" />
+                    </Lightbox>
+                    @if (isAnimated)
+                    {
+                        <span class="detail-hero__anim-note">sprite animado</span>
+                    }
+                </div>
+
+                <div class="detail-hero__text">
+                    <div class="detail-hero__badges">
+                        <span class="badge @DisplayText.TierClass(_detail.Tier)">@DisplayText.TierLabel(_detail.Tier)</span>
+                        @if (!string.IsNullOrWhiteSpace(_detail.Environment))
+                        {
+                            <span class="badge"><Icon Name="map" Size="12" /> @_detail.Environment</span>
+                        }
+                        @if (position is not null)
+                        {
+                            <span class="badge badge--gold">#@position de @Progression.Slugs.Count en la progresión</span>
+                        }
+                        @if (_detail.NpcId is not null)
+                        {
+                            <span class="badge">NPC @_detail.NpcId</span>
+                        }
+                    </div>
+
+                    <h1 class="detail-hero__title">@_detail.Name</h1>
+
+                    @if (position is not null)
+                    {
+                        <div class="prog-track" role="group" aria-label="Posición en la progresión">
+                            <div class="bar bar--emerald" role="progressbar"
+                                 aria-valuemin="0" aria-valuemax="@Progression.Slugs.Count" aria-valuenow="@position"
+                                 aria-label="Posición @position de @Progression.Slugs.Count">
+                                <div class="bar__fill" style="width:@(position * 100 / Progression.Slugs.Count)%"></div>
+                            </div>
+                            <span class="prog-track__label">Paso @position de @Progression.Slugs.Count</span>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_detail.Summary))
+                    {
+                        <p class="detail-hero__summary">@_detail.Summary</p>
+                    }
+
+                    <div class="detail-hero__actions">
+                        <button type="button" class="btn @(_defeated ? "btn--emerald" : "btn--gold")"
+                                @onclick="ToggleDefeatedAsync" disabled="@_savingProgress"
+                                aria-pressed="@(_defeated ? "true" : "false")">
+                            <Icon Name="@(_defeated ? "check" : "trophy")" Size="17" />
+                            @(_defeated ? "Derrotado" : "Marcar como derrotado")
+                        </button>
+                        <a class="btn btn--ghost" href="/progreso">
+                            <Icon Name="list" Size="16" />
+                            Mi progreso
+                        </a>
+                    </div>
+
+                    @if (_progressMessage is not null)
+                    {
+                        <p class="detail-hero__progress-msg" role="status">@_progressMessage</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="detail-layout">
+            <div class="detail-main">
+                <div id="stats">
+                <StatPanel Life="@LifeFor(Difficulty)" Damage="@DamageFor(Difficulty)"
+                           Defense="@_detail.Defense"
+                           LifeBreakdown="@LifeBreakdown" DamageBreakdown="@DamageBreakdown"
+                           DefenseHint="@DefenseHint"
+                           Money="@_detail.Money" Knockback="@_detail.Knockback" Ai="@_detail.Ai"
+                           Immunities="@_detail.Immunities"
+                           Difficulty="Difficulty" DifficultyChanged="OnDifficultyChangedAsync"
+                           Highlight="@(StatPanel.StatHighlight.Life)" />
+                </div>
+
+                <section class="detail-block" id="invocar" aria-labelledby="invocar-title">
+                    <h2 id="invocar-title" class="detail-block__title">
+                        <Icon Name="crystal" Size="18" />
+                        Cómo invocarlo
+                    </h2>
+                    @if (string.IsNullOrWhiteSpace(_detail.Summoning))
+                    {
+                        <p class="text-dim">La wiki no documenta un método de invocación para este jefe.</p>
+                    }
+                    else
+                    {
+                        <div class="prose">
+                            @foreach (var paragraph in Paragraphs(_detail.Summoning))
+                            {
+                                <p>@paragraph</p>
+                            }
+                        </div>
+                    }
+                </section>
+
+                <section class="detail-block" id="estrategia" aria-labelledby="estrategia-title">
+                    <h2 id="estrategia-title" class="detail-block__title">
+                        <Icon Name="shield" Size="18" />
+                        Estrategia y consejos
+                    </h2>
+                    @if (_detail.Tips.Count == 0)
+                    {
+                        <p class="text-dim">Sin consejos registrados todavía.</p>
+                    }
+                    else
+                    {
+                        <ol class="tips" data-anim-group>
+                            @foreach (var tip in _detail.Tips)
+                            {
+                                <li class="tips__item" data-anim-item>
+                                    <span class="tips__marker" aria-hidden="true"></span>
+                                    <span>@tip</span>
+                                </li>
+                            }
+                        </ol>
+                    }
+                </section>
+
+                <LootGrid Drops="@_detail.Drops" InitialMode="@DropMode.Normal" />
+
+                @if (_detail.Trivia.Count > 0)
+                {
+                    <section class="detail-block" id="curiosidades" aria-labelledby="curiosidades-title">
+                        <h2 id="curiosidades-title" class="detail-block__title">
+                            <Icon Name="sparkle" Size="18" />
+                            Datos curiosos
+                        </h2>
+                        <div class="trivia">
+                            @foreach (var fact in _detail.Trivia)
+                            {
+                                <article class="trivia__card">
+                                    <Icon Name="info" Size="15" />
+                                    <p>@fact</p>
+                                </article>
+                            }
+                        </div>
+                    </section>
+                }
+
+                @if (Gallery.Count > 1)
+                {
+                    <section class="detail-block" id="galeria" aria-labelledby="galeria-title">
+                        <h2 id="galeria-title" class="detail-block__title">
+                            <Icon Name="sparkle" Size="18" />
+                            Galería
+                        </h2>
+                        <div class="gallery">
+                            @foreach (var shot in Gallery)
+                            {
+                                <Lightbox ImageSrc="@shot.Src" Caption="@shot.Caption" Alt="@shot.Alt" Class="gallery__cell">
+                                    <img src="@shot.Src" alt="@shot.Alt" loading="lazy" decoding="async" />
+                                </Lightbox>
+                            }
+                        </div>
+                    </section>
+                }
+
+                @if (_detail.Sections.Count > 0)
+                {
+                    <section class="detail-block" id="articulo" aria-labelledby="articulo-title">
+                        <h2 id="articulo-title" class="detail-block__title">
+                            <Icon Name="book" Size="18" />
+                            Artículo completo
+                        </h2>
+                        <div class="prose">
+                            @foreach (var block in _detail.Sections.OrderBy(s => s.SortOrder))
+                            {
+                                <h3 id="@SectionAnchor(block)" class="prose__heading">@block.Heading</h3>
+                                @foreach (var paragraph in Paragraphs(block.Body))
+                                {
+                                    <p>@paragraph</p>
+                                }
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+
+            <aside class="detail-aside" aria-label="Índice del artículo">
+                <nav class="toc" aria-labelledby="toc-title">
+                    <p class="toc__title" id="toc-title">Índice</p>
+                    <ul class="toc__list">
+                        <li><a href="#stats">Estadísticas</a></li>
+                        <li><a href="#invocar">Cómo invocarlo</a></li>
+                        <li><a href="#estrategia">Estrategia y consejos</a></li>
+                        <li><a href="#loot-title">Botín</a></li>
+                        @if (_detail.Trivia.Count > 0)
+                        {
+                            <li><a href="#curiosidades">Datos curiosos</a></li>
+                        }
+                        @if (Gallery.Count > 1)
+                        {
+                            <li><a href="#galeria">Galería</a></li>
+                        }
+                        @if (_detail.Sections.Count > 0)
+                        {
+                            <li><a href="#articulo">Artículo completo</a></li>
+                            @foreach (var block in _detail.Sections.OrderBy(s => s.SortOrder).Take(10))
+                            {
+                                <li class="toc__sub"><a href="@($"#{SectionAnchor(block)}")">@block.Heading</a></li>
+                            }
+                        }
+                    </ul>
+                    <a class="btn btn--ghost btn--sm toc__back" href="/jefes">
+                        <Icon Name="arrow-left" Size="14" />
+                        Todos los jefes
+                    </a>
+                </nav>
+            </aside>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    [CascadingParameter(Name = "Difficulty")] private DifficultyState? GlobalDifficulty { get; set; }
+
+    private BossDetailDto? _detail;
+    private bool _loading = true;
+    private string? _error;
+    private bool _defeated;
+    private bool _savingProgress;
+    private string? _progressMessage;
+    private string? _token;
+    private bool _isAuthenticated;
+    private int? _deaths;
+    private string? _notes;
+    private GameDifficulty _localDifficulty = GameDifficulty.Classic;
+    private string _loadedSlug = "";
+
+    private GameDifficulty Difficulty => GlobalDifficulty?.Value ?? _localDifficulty;
+
+    private double? LifeFor(GameDifficulty difficulty) => difficulty switch
+    {
+        GameDifficulty.Expert => _detail?.LifeExpert ?? _detail?.LifeClassic,
+        GameDifficulty.Master => _detail?.LifeMaster ?? _detail?.LifeExpert ?? _detail?.LifeClassic,
+        _ => _detail?.LifeClassic
+    };
+
+    private double? DamageFor(GameDifficulty difficulty) => difficulty switch
+    {
+        GameDifficulty.Expert => _detail?.DamageExpert ?? _detail?.DamageClassic,
+        GameDifficulty.Master => _detail?.DamageMaster ?? _detail?.DamageExpert ?? _detail?.DamageClassic,
+        _ => _detail?.DamageClassic
+    };
+
+    private string? LifeBreakdown => ComposeBreakdown(
+        _detail?.LifeClassic, _detail?.LifeExpert, _detail?.LifeMaster, "vida");
+
+    private string? DamageBreakdown => ComposeBreakdown(
+        _detail?.DamageClassic, _detail?.DamageExpert, _detail?.DamageMaster, "daño");
+
+    private string? DefenseHint => _detail?.Defense is null
+        ? null
+        : $"reduce {(_detail.Defense.Value * DefenseCalculator.FactorFor(Difficulty)):0.#} de daño por golpe en {DisplayText.DifficultyLabel(Difficulty)}";
+
+    private static string? ComposeBreakdown(double? classic, double? expert, double? master, string label)
+    {
+        var parts = new List<string>();
+        if (classic is not null) parts.Add($"C {DisplayText.Number(classic)}");
+        if (expert is not null) parts.Add($"E {DisplayText.Number(expert)}");
+        if (master is not null) parts.Add($"M {DisplayText.Number(master)}");
+        return parts.Count == 0 ? null : $"{label} {string.Join(" · ", parts)}";
+    }
+
+    private static int? BossPosition(string slug)
+    {
+        var index = Progression.IndexOf(slug);
+        return index == int.MaxValue ? null : index + 1;
+    }
+
+    /// <summary>Sprite del jefe más las imágenes de su botín, sin duplicados, para el visor ampliado.</summary>
+    private List<GalleryShot> Gallery
+    {
+        get
+        {
+            if (_detail is null) return [];
+
+            var shots = new List<GalleryShot>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void Add(string? file, string caption, string fallback)
+            {
+                if (!MediaUrl.Has(file)) return;
+                var src = MediaUrl.For(file, fallback);
+                if (!seen.Add(src)) return;
+                shots.Add(new GalleryShot(src, caption, $"Imagen de {caption}"));
+            }
+
+            Add(_detail.AnimatedImageFile ?? _detail.ImageFile, _detail.Name, MediaUrl.BossPlaceholder);
+
+            foreach (var drop in _detail.Drops)
+            {
+                Add(drop.ImageFile, drop.Name, MediaUrl.ItemPlaceholder);
+            }
+
+            return shots;
+        }
+    }
+
+    private static string SectionAnchor(BossSectionDto section) =>
+        "sec-" + new string(section.Heading.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : '-').ToArray())
+            .Trim('-')
+            .Replace("--", "-");
+
+    private static IEnumerable<string> Paragraphs(string? body) =>
+        string.IsNullOrWhiteSpace(body)
+            ? []
+            : body.Split(["\n\n", "\r\n\r\n"], StringSplitOptions.RemoveEmptyEntries)
+                .Select(p => p.Trim())
+                .Where(p => p.Length > 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loadedSlug = Slug;
+        await LoadAsync();
+
+        if (GlobalDifficulty is not null) GlobalDifficulty.Changed += OnDifficultyChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Navegación entre fichas reutiliza el componente: recarga si cambia el slug.
+        if (_detail is null && _loadedSlug == Slug && !_loading && _error is null) return;
+
+        if (_loadedSlug != Slug && !string.IsNullOrEmpty(_loadedSlug))
+        {
+            _loadedSlug = Slug;
+            _defeated = false;
+            _progressMessage = null;
+            await LoadAsync();
+            await RefreshAnimationsAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await RefreshAnimationsAsync();
+    }
+
+    private void OnDifficultyChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task RefreshAnimationsAsync()
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/site.js");
+            await module.InvokeVoidAsync("refreshAnimations");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        var repo = Services.TryGet<IBossRepository>();
+        if (repo is null)
+        {
+            _error = "El servicio de jefes todavía no está disponible. La base puede estar importándose.";
+            _loading = false;
+            return;
+        }
+
+        try
+        {
+            _detail = await repo.GetDetailAsync(Slug);
+            if (_detail is null) return;
+
+            await LoadProgressStateAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = "No se pudo consultar la ficha: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadProgressStateAsync()
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _detail is null) return;
+
+        try
+        {
+            _isAuthenticated = await ProgressOwner.IsAuthenticatedAsync(Auth);
+            _token ??= await ProgressOwner.ResolveTokenAsync(Auth, JS);
+            if (string.IsNullOrWhiteSpace(_token)) return;
+
+            var board = await progress.GetOrCreateAsync(_token);
+            var entry = board?.Entries.FirstOrDefault(e =>
+                string.Equals(e.BossSlug, _detail.Slug, StringComparison.OrdinalIgnoreCase));
+            _defeated = entry?.Defeated ?? false;
+            _deaths = entry?.Deaths;
+            _notes = entry?.Notes;
+        }
+        catch (Exception)
+        {
+            // El progreso es opcional: si falla, la ficha sigue siendo navegable.
+        }
+    }
+
+    private async Task OnDifficultyChangedAsync(GameDifficulty value)
+    {
+        if (GlobalDifficulty is not null)
+        {
+            GlobalDifficulty.Set(value);
+        }
+        else
+        {
+            _localDifficulty = value;
+        }
+
+        await Task.CompletedTask;
+    }
+
+    private async Task ToggleDefeatedAsync()
+    {
+        var progress = Services.TryGet<IProgressService>();
+        if (progress is null || _detail is null) return;
+
+        _savingProgress = true;
+        try
+        {
+            _isAuthenticated = await ProgressOwner.IsAuthenticatedAsync(Auth);
+            _token ??= await ProgressOwner.ResolveTokenAsync(Auth, JS);
+            if (string.IsNullOrWhiteSpace(_token))
+            {
+                _progressMessage = _isAuthenticated
+                    ? "No se pudo identificar tu cuenta."
+                    : "El navegador bloquea cookies; no se puede guardar el progreso.";
+                return;
+            }
+
+            var next = !_defeated;
+            var board = await progress.SetBossAsync(_token, _detail.Slug, next, _deaths, _notes);
+            var entry = board?.Entries.FirstOrDefault(e =>
+                string.Equals(e.BossSlug, _detail.Slug, StringComparison.OrdinalIgnoreCase));
+
+            _defeated = entry?.Defeated ?? next;
+            _deaths = entry?.Deaths;
+            _notes = entry?.Notes;
+            _progressMessage = _defeated
+                ? "Marcado como derrotado. Se guardó en tu progreso."
+                : "Marcado como pendiente.";
+        }
+        catch (Exception)
+        {
+            _progressMessage = "No se pudo guardar el progreso. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            _savingProgress = false;
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (GlobalDifficulty is not null) GlobalDifficulty.Changed -= OnDifficultyChanged;
+        return ValueTask.CompletedTask;
+    }
+
+    private sealed record GalleryShot(string Src, string Caption, string Alt);
+}
